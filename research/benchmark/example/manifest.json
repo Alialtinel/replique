@@ -1,0 +1,47 @@
+[
+  {
+    "film": "A",
+    "title": "Invented A",
+    "genre": "comedy",
+    "release": "a1",
+    "edition": "synthetic",
+    "translator": null,
+    "split": "dev",
+    "sample": [
+      1
+    ],
+    "overlap": [
+      1
+    ]
+  },
+  {
+    "film": "B",
+    "title": "Invented B",
+    "genre": "drama",
+    "release": "b1",
+    "edition": "synthetic",
+    "translator": null,
+    "split": "dev",
+    "sample": [
+      1
+    ],
+    "overlap": [
+      1
+    ]
+  },
+  {
+    "film": "C",
+    "title": "Invented C",
+    "genre": "drama",
+    "release": "c1",
+    "edition": "synthetic",
+    "translator": null,
+    "split": "test",
+    "sample": [
+      1
+    ],
+    "overlap": [
+      1
+    ]
+  }
+]

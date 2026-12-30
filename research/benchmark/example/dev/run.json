@@ -1,0 +1,36 @@
+{
+  "manifest_sha256": "9ef0044b026d0d014cfefb51c977309e63a3524cc2fa03d3023ead00cba1352f",
+  "split": "dev",
+  "mode": "synthetic",
+  "min_score": null,
+  "timing": {
+    "a1": {
+      "local_ass_s": null,
+      "download_s": null,
+      "translation_s": null
+    },
+    "b1": {
+      "local_ass_s": null,
+      "download_s": null,
+      "translation_s": null
+    }
+  },
+  "cases": [
+    {
+      "release": "a1",
+      "cue": 1,
+      "en": "I don't feel like going out tonight.",
+      "fr": "Je n'ai pas envie de sortir ce soir.",
+      "links": [[[0], [0]], [[1, 2], [1, 3]], [[3, 4], [2, 4]], [[5, 6], [6]]],
+      "proposals": [[[0], [0]], [[1, 2], [1, 3]], [[3, 4], [2, 4]], [[5, 6], [6]], [[7], [7, 8]]]
+    },
+    {
+      "release": "b1",
+      "cue": 1,
+      "en": "Oh, wait, wait!",
+      "fr": "Attends, attends !",
+      "links": [[[1], [1]]],
+      "proposals": [[[1], [0]], [[1], [1]]]
+    }
+  ]
+}
