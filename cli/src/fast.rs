@@ -803,6 +803,9 @@ fn matches(a: &[String], b: &[String], cut: f32) -> Vec<Group> {
     g.sort_by_key(|p| p[0][0]);
     g
 }
+#[cfg(test)]
+#[path = "../research/gaps/experiment.rs"]
+mod gap_experiment;
 #[path = "rescore.rs"]
 mod rescore;
 pub fn align(r: &V, cut: f32, min_score: f64) -> V {
@@ -811,6 +814,16 @@ pub fn align(r: &V, cut: f32, min_score: f64) -> V {
     let g = matches(&lines[0].words, &lines[1].words, cut);
     let choices = rescore::candidates(&lines[0].words, &lines[1].words, &g);
     let g = rescore::pick(&choices, g, min_score);
+    render(r, text, lines, &choices, g)
+}
+
+fn render(
+    r: &V,
+    text: [&str; 2],
+    lines: [Line; 2],
+    choices: &[(Group, Vec<f32>)],
+    g: Vec<Group>,
+) -> V {
     let chunks = [0, 1].map(|k| {
         let mut out = vec![];
         let mut pos = 0;
