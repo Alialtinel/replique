@@ -81,7 +81,11 @@ header { height:66px; flex:none; margin-right:-4px }
 #output { display:grid; gap:8px; margin-top:auto }
 #time { font-variant-numeric:tabular-nums }
 #match { font-size:12px }
-#copy { flex:none }
+#copy,#quality,#skipped,#back { flex:none }
+#trackCheck p { font-size:13px; user-select:text; white-space:pre-line }
+#trackCheck #trackInfo { background:var(--wash); padding:10px; border-radius:9px }
+#trackCheck #reasons p { margin-top:8px }
+#quality.warning { color:var(--danger) }
 .work { margin:auto; width:100%; display:grid; gap:15px; padding-inline:18px }
 #stages { list-style:none; display:grid; gap:16px; padding:8px 0; color:var(--dim) }
 #stages li { display:flex; align-items:center; gap:12px }
