@@ -10,9 +10,27 @@ Réplique makes reusable English and French ASS subtitles for VLC. It runs on Wi
 - **Dictionary & phrase rules** uses fixed expressions and unambiguous word pairs.
 - **Language model (LLM)** asks the configured provider to check each subtitle, propose links and verify them. This can take hours for a full movie.
 
-Open the gear to change the method or score. To apply a change to an existing result, choose **Change subtitles** then **Generate subtitles**. Changing the method or active score starts a new run if you stopped partway through generation.
+Open the gear to change the method, score or learning preference. To apply a change to an existing result, choose **Change subtitles** then **Generate subtitles**. Changing any active matching setting starts a new run if you stopped partway through generation.
 
 The local model is in src/expanded.rs and src/rescore.rs. Data and training details are in ATTRIBUTION.md. To try a rebuilt version beside an existing installation, copy the built binary there under a new filename. Keep the original executable and media components.
+
+### Learning preference
+
+Under **Local alignment model**, **Model default** preserves the original matching behavior. Open **Compare the two readings** to see how the two optional settings color the same dialogue. The app remembers the grouping choice in this WebView profile. Review edits the generated groups directly. Changing the preference leaves existing previews and saved files untouched until you generate again.
+
+| Grammatical detail | Natural expressions |
+| --- | --- |
+| I ↔ Je | I don’t feel like ↔ Je n’ai pas envie de |
+| don’t ↔ n’ … pas | Included in the opening expression |
+| feel like ↔ ai … envie de | Included in the opening expression |
+| going out ↔ sortir | going out ↔ sortir |
+| tonight ↔ ce soir | tonight ↔ ce soir |
+
+This first version uses a small set of explicit English–French pairs in `src/grouping.rs`. It covers selected forms of “I don’t feel like”, “I don’t know”, “I don’t understand” and “I miss you”. In the first construction it also recognizes a few directly attached verbs and “tonight” even when “ce soir” comes first. The exact pairs can replace overlapping model links regardless of score. **Minimum match score** continues to filter other model links. There is no new classifier or general grammar parser.
+
+If a phrase repeats, its paired wording is absent, several readings compete, or the complete reading would exceed nine colors, the app leaves grouping to the model. Unlinked words and punctuation between groups stay white. Review shows split French negation as `n|pas` with the apostrophe preserved in the subtitle. These rules have synthetic tests only. Their coverage on unseen films is unknown.
+
+A future vocabulary preference could highlight a learner’s chosen words **within already confirmed links**, keeping complete expressions intact. It would need separate examples and evaluation before becoming a default.
 
 ## Upgrading an existing installation
 

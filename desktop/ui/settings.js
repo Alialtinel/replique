@@ -37,8 +37,18 @@ function provider(i) {
   if (mode === 'same') return provider(0)
   return {mode,url:val('u'+i).trim(),key:val('k'+i),model:val('n'+i).trim(),json:$('j'+i).checked}
 }
+// Store only the grouping identifier. Provider credentials and cue text stay out of web storage.
+const groupingKey = 'replique.grouping'
+try {
+  const saved = localStorage.getItem(groupingKey)
+  if ([...$('grouping').options].some(o => o.value === saved)) $('grouping').value = saved
+} catch { /* The preference still works in this window if storage is unavailable. */ }
+$('grouping').onchange = () => {
+  try { localStorage.setItem(groupingKey,val('grouping')) } catch { /* Session only. */ }
+  updateSettings()
+}
 function updateSettings() {
-  const {method,minScore} = currentSettings()
+  const {method,minScore,grouping} = currentSettings()
   $('method').disabled = method === 'plain'
   $('modelSettings').hidden = method !== 'model'
   $('m1').parentNode.hidden = method !== 'llm'
@@ -47,7 +57,11 @@ function updateSettings() {
     b.setAttribute('aria-pressed',String(+b.dataset.score === minScore))
   }
   $('hint').textContent = {
-    model:'A higher score leaves more uncertain words uncolored.',
+    model:{
+      model:'A higher score leaves more uncertain words uncolored.',
+      grammar:'Show the parts of a few known phrases. The score filters other matches.',
+      expressions:'Group a few known phrases as a whole. The score filters other matches.'
+    }[grouping],
     dictionary:'Colors known expressions and dictionary matches locally.',
     llm:'Checks and aligns dialogue with your providers. This can take hours.',
     plain:'Combines complete tracks without colors. Choose a translation provider below to enable matching.'
