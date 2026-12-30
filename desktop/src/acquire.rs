@@ -166,7 +166,9 @@ fn local(path: &Path, id: &str, lang: &str, tracks: &V) -> Option<V> {
         for sep in [".", "_", " "] {
             let p = path.with_file_name(format!("{stem}{sep}{c}.srt"));
             if let Some(cues) = fs::read(&p).ok().and_then(|b| parse(&b).ok()) {
-                return Some(json!({"cues":cues,"name":p.file_name()?.to_str()?}));
+                return Some(
+                    json!({"cues":cues,"name":p.file_name()?.to_str()?,"source":"Video folder"}),
+                );
             }
         }
     }
@@ -176,12 +178,16 @@ fn local(path: &Path, id: &str, lang: &str, tracks: &V) -> Option<V> {
             if codes.iter().any(|c| label.contains(&format!("({c})"))) && !label.contains("forced")
             {
                 if let Ok(cues) = media(path.to_str()?, t["id"].as_u64()) {
-                    return Some(json!({"cues":cues,"name":format!("Embedded · {lang}")}));
+                    return Some(json!({"cues":cues,"name":t["label"],"source":"Embedded"}));
                 }
             }
         }
     }
-    let data: V = serde_json::from_slice(&fs::read(cache(id, lang)?).ok()?).ok()?;
+    let mut data: V = serde_json::from_slice(&fs::read(cache(id, lang)?).ok()?).ok()?;
+    if !data.is_object() {
+        return None;
+    }
+    data["source"] = json!("OpenSubtitles cache");
     data["cues"]
         .as_array()?
         .iter()
@@ -218,6 +224,32 @@ fn store(id: &str, lang: &str, out: &V) {
 pub fn obtain(v: &V) -> Result<V> {
     obtain_with(v, vault::account)
 }
+
+const MAX_DOWNLOADS: usize = 3;
+
+// Skip duplicate file IDs and the rejected local release before counting downloads.
+fn attempts(
+    choices: Vec<(u64, String)>,
+    skipped: Option<&V>,
+) -> impl Iterator<Item = (u64, String)> + '_ {
+    let mut tried = std::collections::HashSet::new();
+    choices
+        .into_iter()
+        .filter(move |(file, name)| {
+            !skipped.is_some_and(|track| {
+                track["file"] == *file
+                    || track["name"]
+                        .as_str()
+                        .is_some_and(|bad| bad.to_lowercase() == name.to_lowercase())
+            }) && tried.insert(*file)
+        })
+        .take(MAX_DOWNLOADS)
+}
+
+fn rejection(k: &str, track: &V, reason: &str) -> V {
+    json!({"lang":k,"name":track["name"],"source":track["source"],"reason":reason})
+}
+
 fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
     let path = Path::new(v["path"].as_str().ok_or("Choose a video.")?);
     let stem = path
@@ -230,17 +262,23 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
     let mut out = json!({"title":t,"duration":ms});
     let mut rejected = vec![];
     let mut missing = vec![];
-    let mut skip = std::collections::HashSet::new();
-    for k in ["en", "fr"] {
-        let supplied = v[k].as_array().is_some_and(|a| !a.is_empty());
-        let track = if supplied {
-            Some(json!({"cues":v[k],"name":"Imported"}))
+    let mut skip = std::collections::HashMap::new();
+    // A user-selected track is the reference, even if it is French.
+    let supplied = |k: &str| v[k].as_array().is_some_and(|a| !a.is_empty());
+    let order = if supplied("fr") && !supplied("en") {
+        ["fr", "en"]
+    } else {
+        ["en", "fr"]
+    };
+    for k in order {
+        let track = if supplied(k) {
+            Some(json!({"cues":v[k],"name":"Imported","source":"Imported"}))
         } else {
             local(path, &id, k, &v["tracks"])
         };
         if let Some(found) = track {
-            let reference = if k == "fr" { Some(&out["en"]) } else { None };
-            match check(&found, ms, reference, k) {
+            let other = if k == "fr" { "en" } else { "fr" };
+            match check(&found, ms, Some(&out[other]), k) {
                 Ok(stats) => {
                     if !stats.is_null() {
                         out["validation"] = stats
@@ -249,11 +287,11 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
                     continue;
                 }
                 Err(reason) => {
-                    if supplied {
+                    if supplied(k) {
                         return Err(format!("Imported {k} track failed validation. {reason}"));
                     }
-                    skip.insert((k, found["name"].as_str().unwrap_or("").to_lowercase()));
-                    rejected.push(format!("{k}: {reason}"));
+                    rejected.push(rejection(k, &found, &reason));
+                    skip.insert(k, found);
                 }
             }
         }
@@ -303,19 +341,13 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
             };
             let reference = out[other]["name"].as_str().unwrap_or("");
             let choices = ranked(&list, &t, stem, k, reference);
-            let mut tried = std::collections::HashSet::new();
             let mut error =
                 format!("No verified {k} release. Try another release in OpenSubtitles.");
-            for (file, name) in choices {
-                if skip.contains(&(k, name.to_lowercase())) || !tried.insert(file) {
-                    continue;
-                }
-                if tried.len() > 3 {
-                    break;
-                }
+            for (file, name) in attempts(choices, skip.get(k)) {
                 let mut arg = opts.clone();
                 arg["file"] = json!(file);
-                let cues = match provider::opensubs(&arg) {
+                let mut track = json!({"name":name,"file":file,"source":"OpenSubtitles"});
+                track["cues"] = match provider::opensubs(&arg) {
                     Ok(c) => c,
                     Err(e) => {
                         if e.contains("limit")
@@ -326,11 +358,10 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
                             error = e;
                             break;
                         }
-                        rejected.push(format!("{k}: {e}"));
+                        rejected.push(rejection(k, &track, &e));
                         continue;
                     }
                 };
-                let track = json!({"name":name,"file":file,"cues":cues});
                 match check(&track, ms, Some(&out[other]), k) {
                     Ok(stats) => {
                         if !stats.is_null() {
@@ -340,7 +371,7 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
                         out[k] = track;
                         break;
                     }
-                    Err(e) => rejected.push(format!("{k}: {e}")),
+                    Err(e) => rejected.push(rejection(k, &track, &e)),
                 }
             }
             if !out[k]["cues"].is_array() {
@@ -350,7 +381,7 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
     }
     out["rejected"] = json!(rejected);
     for k in ["en", "fr"] {
-        if v[k].as_array().is_some_and(|a| !a.is_empty()) {
+        if supplied(k) {
             out[k] = V::Null
         }
     }
@@ -382,6 +413,28 @@ fn prefer_hash() {
 }
 
 #[test]
+fn retry_budget_counts_only_distinct_eligible_downloads() {
+    let skipped = json!({"file":2,"name":"Broken"});
+    let list = [
+        (1, "broken"),
+        (2, "renamed"),
+        (3, "a"),
+        (3, "a"),
+        (4, "b"),
+        (5, "c"),
+        (6, "d"),
+    ];
+    let candidates = list
+        .into_iter()
+        .map(|(id, name)| (id, name.to_string()))
+        .collect();
+    let downloads = attempts(candidates, Some(&skipped))
+        .map(|(id, _)| id)
+        .collect::<Vec<_>>();
+    assert_eq!(downloads, [3, 4, 5]);
+}
+
+#[test]
 fn automatic_download_and_cache() {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -392,7 +445,7 @@ fn automatic_download_and_cache() {
     let path = dir.join("Example Film WMOVIES.mp4");
     let mut video = vec![0u8; 131072];
     video[..16].copy_from_slice(&stamp.to_le_bytes());
-    fs::write(&path, video).unwrap();
+    fs::write(&path, &video).unwrap();
     let id = movie_id(&path).unwrap();
     let files = ["en", "fr"].map(|lang| cache(&id, lang).unwrap());
     assert!(files.iter().all(|p| !p.exists()));
@@ -402,6 +455,25 @@ fn automatic_download_and_cache() {
     })
     .unwrap();
     let again = obtain_with(&request, || Err("should use cache".into())).unwrap();
+    // Simulate a stale, structurally valid but incomplete cache entry.
+    let mut stale = first["fr"].clone();
+    stale["cues"] = json!([]);
+    store(&id, "fr", &stale);
+    let invalid = obtain_with(&request, || Err("offline".into())).unwrap();
+    let manual = obtain_with(&json!({"path":path,"fr":first["fr"]["cues"]}), || {
+        panic!("manual track should take precedence")
+    })
+    .unwrap();
+    // On retry with manual French, mismatched English must be rejected, not the user's choice.
+    let imported: Vec<V> = (0..60)
+        .map(|i| json!({"start":i*3000,"end":i*3000+2000,"text":"Voilà"}))
+        .collect();
+    let retry = obtain_with(
+        &json!({"path":path,"fr":imported}),
+        || Err("offline".into()),
+    )
+    .unwrap();
+    assert_eq!(fs::read(&path).unwrap(), video);
     for f in files {
         if f.exists() {
             fs::remove_file(f).unwrap()
@@ -412,7 +484,17 @@ fn automatic_download_and_cache() {
     assert_eq!(first["en"]["cues"][0]["text"], "Hello");
     assert_eq!(first["fr"]["cues"][0]["text"], "Bonjour");
     assert_eq!(first["rejected"].as_array().unwrap().len(), 1);
-    assert_eq!(again["fr"], first["fr"]);
-    assert_eq!(again["en"], first["en"]);
+    assert_eq!(first["rejected"][0]["name"], "Broken");
+    for k in ["fr", "en"] {
+        assert_eq!(first[k]["source"], "OpenSubtitles");
+        assert_eq!(again[k]["source"], "OpenSubtitles cache");
+        assert_eq!(again[k]["cues"], first[k]["cues"]);
+    }
     assert_eq!(again["rejected"], json!([]));
+    assert_eq!(invalid["rejected"][0]["source"], "OpenSubtitles cache");
+    assert!(invalid["fr"].is_null());
+    assert_eq!(manual["rejected"], json!([]));
+    assert_eq!(manual["validation"]["short"], true);
+    assert_eq!(retry["rejected"][0]["lang"], "en");
+    assert_eq!(retry["fr"]["cues"], json!(imported));
 }

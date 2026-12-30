@@ -59,7 +59,7 @@
         <button id="save" class="primary">Save .ass</button>
         <button id="reveal"><svg><use href="#folder"/></svg>Show in folder</button>
       </div>
-      <div class="row"><small class="grow" id="match"></small><button id="copy" class="link">Save as…</button></div>
+      <div class="row"><small class="grow" id="match"></small><button class="link" id="quality" aria-haspopup="dialog">Track check</button><button id="copy" class="link">Save as…</button></div>
     </div>
   </section>
 
@@ -79,7 +79,7 @@
   </section>
 
   <section id="sources" class="page" hidden>
-    <div class="row"><h2 class="grow truncate" id="movie"></h2><button class="link" id="back">Back to preview</button></div>
+    <div class="row"><h2 class="grow truncate" id="movie"></h2><button class="link" id="skipped" aria-haspopup="dialog" hidden>Skipped tracks</button><button class="link" id="back">Back to preview</button></div>
     <p id="issue" role="status"></p>
     <div class="actions" id="tracks">
       <button id="en" aria-pressed="false"><b>English</b><span class="truncate"></span></button>
@@ -99,6 +99,18 @@
   </section>
   <div id="status" role="status" hidden></div>
 </main>
+
+<dialog id="trackCheck" aria-labelledby="qualityTitle">
+  <div class="row"><h2 id="qualityTitle" class="grow">Track check</h2><button data-close>Done</button></div>
+  <p id="trackInfo"></p>
+  <p id="timingInfo"></p>
+  <p id="evidence" class="muted"></p>
+  <details id="rejections">
+    <summary id="rejectionCount"></summary>
+    <div id="reasons"></div>
+  </details>
+  <button class="wide" id="replace">Change subtitles</button>
+</dialog>
 
 <dialog id="config" aria-labelledby="settingsTitle">
   <div class="row"><h2 id="settingsTitle" class="grow">Settings</h2><button data-close>Done</button></div>

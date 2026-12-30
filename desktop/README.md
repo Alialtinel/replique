@@ -37,11 +37,17 @@ To generate without a video, choose **Use .srt files**, import both tracks and c
 
 ## Release validation and synchronization
 
+Open **Track check** beneath the preview to see the source and cue count for each language, any releases skipped during search and the checks applied to this result. The button reads **Timing fixed** when Réplique adjusted French timing, or **Limited check** when dialogue evidence was weak or the clip was too short to check. The timing percentage measures how closely sampled cue starts line up. It does not measure translation or phrase accuracy.
+
+If automatic search cannot find a compatible pair, **Skipped tracks** shows why each candidate failed. Check the film or cut, choose a language and import another SRT or search other releases. A manually selected track takes precedence on retry. **Next flagged** finds missing French lines as well as lines without confirmed phrase matches.
+
 Réplique checks automatic candidates and existing cache entries before use. It probes the video with FFmpeg, checks cue structure and the final timestamp with a margin for credits and rate differences, then compares both tracks when available. Search ranking favors a matching movie identifier, matching release names, human translations and releases with known frame rates. An unsuitable result can trigger another download. The limit is three attempts per missing language per automatic lookup. Each request may consume quota.
 
 Réplique estimates a global delay within three minutes and tests common 23.976, 24 and 25 fps conversions against the English timeline. It samples dialogue across the film, compares vocabulary translation and repeated name matches with distant dialogue, and rejects weak matches. These are local heuristics. The name count includes capitalized words that may be ordinary nouns. A short clip with fewer than 12 cues on either side has limited validation. With only one language, cross-language validation is unavailable.
 
-Corrections apply to French in memory. The English track remains the timing reference. The app cannot verify lip sync against audio, correct arbitrary edits in different cuts, or determine which file is wrong from a mismatch alone. If both tracks pass duration checks but disagree, automatic pairing prefers English as the reference and retries French. Choose an alternate English release manually if necessary. Manual imports are checked at generation.
+Corrections apply to French in memory. The English track remains the timing reference. The app cannot verify lip sync against audio, correct arbitrary edits in different cuts, or determine which file is wrong from a mismatch alone. When two automatic candidates disagree, Réplique keeps the first accepted track and searches for another release in the other language. Choose an alternate English release manually if necessary. Manual imports are checked at generation.
+
+The Rust tests exercise synthetic timing shifts, frame-rate changes, sparse and unrelated dialogue, download limits and cache validation. For an offline UI check with Python Playwright and Edge installed, run `python desktop/tests/track_quality.py` from the repository root. The test simulates the Tauri bridge and playback request at both window sizes. It uses no account, downloads or media.
 
 Related open-source implementations studied include [Subliminal](https://github.com/Diaoul/subliminal/blob/main/src/subliminal/core.py) for ranked downloads, [Bazarr](https://wiki.bazarr.media/Additional-Configuration/Settings/Subtitles/) for quality thresholds and [ffsubsync](https://github.com/smacke/ffsubsync) for timing and rate estimation. Réplique uses its own Rust implementation.
 
