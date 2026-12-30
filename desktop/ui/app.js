@@ -59,7 +59,7 @@ function label(id, text) {
 function currentSettings() {
   if (val('m0') === 'plain') return {method:'plain'}
   const method = val('method')
-  return method === 'model' ? {method, minScore:$('minScore').valueAsNumber} : {method}
+  return method === 'model' ? {method, minScore:$('minScore').valueAsNumber, grouping:val('grouping')} : {method}
 }
 function clearProgress() {
   revision++

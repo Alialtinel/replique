@@ -20,6 +20,14 @@ The CLI uses the same local alignment model as the desktop app. Its minimum matc
 
 The presence of REPLIQUE_MORE selects 0.70 when --min-score is omitted. The model ranks candidates using src/rescore.rs, ranks.tsv, alternatives.txt, more.txt and ranker.json. See ATTRIBUTION.md for model provenance, licensing and retraining.
 
+## Learning preference
+
+Use `--grouping grammar` for grammatical detail or `--grouping expressions` for natural expressions. Omitting the flag or choosing `--grouping model` keeps the original model behavior. You can set the minimum score separately.
+
+    .\target\release\replique-align.exe .\examples\English.srt .\examples\French.srt .\reading.ass --grouping grammar --min-score 0.75
+
+The two optional modes use the same small set of paired constructions as the desktop app. For example, “I don’t know” and “Je ne sais pas” get three links in grammatical detail, including “don’t” paired with “ne … pas”, or one complete link in natural expressions. Exact paired rules take precedence over overlapping model links. The score continues to filter other matches. Unsupported lines keep the model result. Audit JSON records the grouping choice alongside the minimum score. Candidate features, if enabled, describe the model before these rules run.
+
 ## Build from source
 
 Use a recent stable Rust toolchain with Cargo. Build and test with the checked-in lockfile.

@@ -804,35 +804,25 @@ fn matches(a: &[String], b: &[String], cut: f32) -> Vec<Group> {
     g.sort_by_key(|p| p[0][0]);
     g
 }
+#[path = "grouping.rs"]
+mod grouping;
 #[path = "rescore.rs"]
 mod rescore;
-fn align(r: &V, min_score: f64) -> V {
+fn align(r: &V, min_score: f64, mode: grouping::Mode) -> V {
     let text = [r["en"].as_str().unwrap(), r["fr"].as_str().unwrap_or("")];
     let lines = text.map(split);
     // The initial lexical filter is independent of the final model score.
     let g = matches(&lines[0].words, &lines[1].words, 0.07);
     let choices = rescore::candidates(&lines[0].words, &lines[1].words, &g);
     let g = rescore::pick(&choices, g, min_score);
-    let chunks = [0, 1].map(|k| {
-        let mut out = vec![];
-        let mut pos = 0;
-        for (i, &(a, b)) in lines[k].bounds.iter().enumerate() {
-            if let Some(c) = g.iter().position(|p| p[k].contains(&i)) {
-                if pos < a {
-                    out.push(json!([&text[k][pos..a], ""]));
-                }
-                out.push(json!([&text[k][a..b], crate::subs::COLORS[c]]));
-                pos = b;
-            }
-        }
-        if pos < text[k].len() {
-            out.push(json!([&text[k][pos..], ""]));
-        }
-        out
-    });
+    let (g, chunks) = grouping::render(mode, &lines, text, g);
     json!({"start":r["start"],"end":r["end"],"chunks":chunks,"count":g.len(),"flagged":g.is_empty(),"missing":text[1].is_empty()})
 }
 pub fn batch(v: &V) -> crate::Result<V> {
+    let mode = match v.get("grouping") {
+        None => grouping::Mode::Model,
+        Some(value) => grouping::Mode::parse(value.as_str().ok_or("Invalid grouping")?)?,
+    };
     let min_score = match v.get("minScore") {
         None => 0.80,
         Some(value) => value
@@ -846,7 +836,7 @@ pub fn batch(v: &V) -> crate::Result<V> {
         if r["en"].as_str().is_none_or(|t| t.trim().is_empty()) {
             return Err("Missing English text".into());
         }
-        out.push(align(r, min_score))
+        out.push(align(r, min_score, mode))
     }
     Ok(V::Array(out))
 }
@@ -854,7 +844,7 @@ pub fn batch(v: &V) -> crate::Result<V> {
 fn phrase_pair() {
     let r = json!({"en":"Thank you.","fr":"Merci."});
     for min_score in [0.70, 0.75, 0.80] {
-        let result = align(&r, min_score);
+        let result = align(&r, min_score, grouping::Mode::Model);
         assert_eq!(result["count"], 1);
         assert_eq!(result["chunks"][0][0][1], result["chunks"][1][0][1]);
     }
@@ -871,5 +861,54 @@ fn validate_model_score_and_apply_it_to_every_row() {
     }
     for invalid in [json!(-0.1), json!(1.1), json!(null), json!("0.8")] {
         assert!(scored(invalid).is_err());
+    }
+}
+
+#[test]
+fn learning_preferences_roundtrip_preview_review_and_ass() {
+    // Each reading has its own hand-written reference, including disjoint fragments.
+    let row = json!({"start":1000,"end":3000,"en":"I don’t feel like going out tonight.","fr":"Je n'ai pas envie de sortir ce soir."});
+    let run = |mode: V| batch(&json!({"rows":[row],"grouping":mode,"minScore":0.75}));
+    assert!(run(json!("unknown")).is_err());
+    assert!(run(json!(null)).is_err());
+    assert_eq!(
+        run(json!("model")).unwrap(),
+        batch(&json!({"rows":[row],"minScore":0.75})).unwrap()
+    );
+    for (mode, pairs) in [
+        (
+            "grammar",
+            vec![
+                ("I", "Je"),
+                ("don’t", "n|pas"),
+                ("feel like", "ai|envie de"),
+                ("going out", "sortir"),
+                ("tonight", "ce soir"),
+            ],
+        ),
+        (
+            "expressions",
+            vec![
+                ("I don’t feel like", "Je n'ai pas envie de"),
+                ("going out", "sortir"),
+                ("tonight", "ce soir"),
+            ],
+        ),
+    ] {
+        let groups: Vec<_> = pairs.iter().map(|(en,fr)| {
+            json!({"en":en.split('|').collect::<Vec<_>>(), "fr":fr.split('|').collect::<Vec<_>>(), "confidence":1})
+        }).collect();
+        let reviewed = crate::subs::paint(&row, &json!({"groups":groups})).unwrap();
+        assert_eq!(reviewed["count"], pairs.len());
+        let preview = run(json!(mode)).unwrap();
+        assert_eq!(preview[0]["chunks"], reviewed["chunks"]);
+        let ass = crate::subs::ass(preview.as_array().unwrap()).unwrap();
+        assert_eq!(ass, crate::subs::ass(&[reviewed]).unwrap());
+        assert!(ass.contains("0:00:01.00,0:00:03.00"));
+        assert!(ass.contains(if mode == "grammar" {
+            r"{\1c&H70CFFF&}don’t{\1c&HFFFFFF&}"
+        } else {
+            r"{\1c&HFFE76E&}I don’t feel like{\1c&HFFFFFF&}"
+        }));
     }
 }

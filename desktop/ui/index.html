@@ -115,6 +115,28 @@
       <button data-score="0.80">Stricter · 0.80</button>
       <input id="minScore" type="number" value="0.80" min="0" max="1" step="0.01" required>
     </div>
+    <label for="grouping">Learning preference</label>
+    <select id="grouping" aria-describedby="hint">
+      <option value="model">Model default</option>
+      <option value="grammar">Grammatical detail</option>
+      <option value="expressions">Natural expressions</option>
+    </select>
+    <details id="compareGrouping">
+      <summary>Compare the two readings</summary>
+      <div class="readings">
+        <div>
+          <strong>Grammatical detail</strong>
+          <div>I <b>don’t</b> <em>feel like</em><br><span>going out</span> <i>tonight</i>.</div>
+          <div lang="fr">Je <b>n</b>’<em>ai</em> <b>pas</b> <em>envie de</em><br><span>sortir</span> <i>ce soir</i>.</div>
+        </div>
+        <div>
+          <strong>Natural expressions</strong>
+          <div>I don’t feel like<br><b>going out</b> <em>tonight</em>.</div>
+          <div lang="fr">Je n’ai pas envie de<br><b>sortir</b> <em>ce soir</em>.</div>
+        </div>
+      </div>
+      <p class="muted">On the left, “don’t” matches both “n’” and “pas”. On the right, the entire opening shares one color.</p>
+    </details>
   </div>
   <p class="muted" id="hint"></p>
   <label for="location">Save subtitles</label>
