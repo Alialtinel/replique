@@ -322,6 +322,15 @@ fn extend(out: &mut BTreeMap<Group, Item>, a: &[String], f: &[String], i: usize,
     }
 }
 pub(super) fn candidates(a: &[String], f: &[String], base: &[Group]) -> Vec<(Group, Vec<f32>)> {
+    candidates_with_extra(a, f, base, &[])
+}
+
+pub(super) fn candidates_with_extra(
+    a: &[String],
+    f: &[String],
+    base: &[Group],
+    extra_groups: &[Group],
+) -> Vec<(Group, Vec<f32>)> {
     let (n, m) = (a.len(), f.len());
     if n == 0 || m == 0 || n.max(m) > 100 {
         return vec![];
@@ -455,6 +464,10 @@ pub(super) fn candidates(a: &[String], f: &[String], base: &[Group]) -> Vec<(Gro
         {
             out.entry([vec![i], vec![j - 1, j]]).or_default().compound = true;
         }
+    }
+    // Merge before computing priors and competition. Preserve any existing evidence.
+    for group in extra_groups {
+        out.entry(group.clone()).or_default();
     }
     for (p, u) in &mut out {
         let d = (mean(&p[0], n) - mean(&p[1], m)).abs();
