@@ -806,15 +806,17 @@ fn matches(a: &[String], b: &[String], cut: f32) -> Vec<Group> {
 #[cfg(test)]
 #[path = "../research/gaps/experiment.rs"]
 mod gap_experiment;
+#[path = "grouping.rs"]
+pub mod grouping;
 #[path = "rescore.rs"]
 mod rescore;
-pub fn align(r: &V, cut: f32, min_score: f64) -> V {
+pub fn align(r: &V, cut: f32, min_score: f64, mode: grouping::Mode) -> V {
     let text = [r["en"].as_str().unwrap(), r["fr"].as_str().unwrap_or("")];
     let lines = text.map(split);
     let g = matches(&lines[0].words, &lines[1].words, cut);
     let choices = rescore::candidates(&lines[0].words, &lines[1].words, &g);
     let g = rescore::pick(&choices, g, min_score);
-    render(r, text, lines, &choices, g)
+    render(r, text, lines, &choices, g, mode)
 }
 
 fn render(
@@ -823,24 +825,9 @@ fn render(
     lines: [Line; 2],
     choices: &[(Group, Vec<f32>)],
     g: Vec<Group>,
+    mode: grouping::Mode,
 ) -> V {
-    let chunks = [0, 1].map(|k| {
-        let mut out = vec![];
-        let mut pos = 0;
-        for (i, &(a, b)) in lines[k].bounds.iter().enumerate() {
-            if let Some(c) = g.iter().position(|p| p[k].contains(&i)) {
-                if pos < a {
-                    out.push(json!([&text[k][pos..a], ""]));
-                }
-                out.push(json!([&text[k][a..b], crate::subs::COLORS[c]]));
-                pos = b;
-            }
-        }
-        if pos < text[k].len() {
-            out.push(json!([&text[k][pos..], ""]));
-        }
-        out
-    });
+    let (g, chunks) = grouping::render(mode, &lines, text, g);
     let mut result = json!({"start":r["start"],"end":r["end"],"chunks":chunks,"count":g.len(),"flagged":g.is_empty(),"missing":text[1].is_empty(),"links":g});
     if std::env::var_os("REPLIQUE_FEATURES").is_some() {
         result["choices"] = json!(choices);

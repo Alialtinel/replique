@@ -10,9 +10,27 @@ Réplique makes reusable English and French ASS subtitles for VLC. It runs on Wi
 - **Dictionary & phrase rules** uses fixed expressions and unambiguous word pairs.
 - **Language model (LLM)** asks the configured provider to check each subtitle, propose links and verify them. This can take hours for a full movie.
 
-Open the gear to change the method or score. To apply a change to an existing result, choose **Change subtitles** then **Generate subtitles**. Changing the method or active score starts a new run if you stopped partway through generation.
+Open the gear to change the method, score or learning preference. To apply a change to an existing result, choose **Change subtitles** then **Generate subtitles**. Changing any active matching setting starts a new run if you stopped partway through generation.
 
 The local model is in src/expanded.rs and src/rescore.rs. Data and training details are in ATTRIBUTION.md. To try a rebuilt version beside an existing installation, copy the built binary there under a new filename. Keep the original executable and media components.
+
+### Learning preference
+
+Under **Local alignment model**, **Model default** preserves the original matching behavior. Open **Compare the two readings** to see how the two optional settings color the same dialogue. The app remembers the grouping choice in this WebView profile. Review edits the generated groups directly. Changing the preference leaves existing previews and saved files untouched until you generate again.
+
+| Grammatical detail | Natural expressions |
+| --- | --- |
+| I ↔ Je | I don’t feel like ↔ Je n’ai pas envie de |
+| don’t ↔ n’ … pas | Included in the opening expression |
+| feel like ↔ ai … envie de | Included in the opening expression |
+| going out ↔ sortir | going out ↔ sortir |
+| tonight ↔ ce soir | tonight ↔ ce soir |
+
+This first version uses a small set of explicit English–French pairs in `src/grouping.rs`. It covers selected forms of “I don’t feel like”, “I don’t know”, “I don’t understand” and “I miss you”. In the first construction it also recognizes a few directly attached verbs and “tonight” even when “ce soir” comes first. The exact pairs can replace overlapping model links regardless of score. **Minimum match score** continues to filter other model links. There is no new classifier or general grammar parser.
+
+If a phrase repeats, its paired wording is absent, several readings compete, or the complete reading would exceed nine colors, the app leaves grouping to the model. Unlinked words and punctuation between groups stay white. Review shows split French negation as `n|pas` with the apostrophe preserved in the subtitle. These rules have synthetic tests only. Their coverage on unseen films is unknown.
+
+A future vocabulary preference could highlight a learner’s chosen words **within already confirmed links**, keeping complete expressions intact. It would need separate examples and evaluation before becoming a default.
 
 ## Upgrading an existing installation
 
@@ -37,11 +55,17 @@ To generate without a video, choose **Use .srt files**, import both tracks and c
 
 ## Release validation and synchronization
 
+Open **Track check** beneath the preview to see the source and cue count for each language, any releases skipped during search and the checks applied to this result. The button reads **Timing fixed** when Réplique adjusted French timing, or **Limited check** when dialogue evidence was weak or the clip was too short to check. The timing percentage measures how closely sampled cue starts line up. It does not measure translation or phrase accuracy.
+
+If automatic search cannot find a compatible pair, **Skipped tracks** shows why each candidate failed. Check the film or cut, choose a language and import another SRT or search other releases. A manually selected track takes precedence on retry. **Next flagged** finds missing French lines as well as lines without confirmed phrase matches.
+
 Réplique checks automatic candidates and existing cache entries before use. It probes the video with FFmpeg, checks cue structure and the final timestamp with a margin for credits and rate differences, then compares both tracks when available. Search ranking favors a matching movie identifier, matching release names, human translations and releases with known frame rates. An unsuitable result can trigger another download. The limit is three attempts per missing language per automatic lookup. Each request may consume quota.
 
 Réplique estimates a global delay within three minutes and tests common 23.976, 24 and 25 fps conversions against the English timeline. It samples dialogue across the film, compares vocabulary translation and repeated name matches with distant dialogue, and rejects weak matches. These are local heuristics. The name count includes capitalized words that may be ordinary nouns. A short clip with fewer than 12 cues on either side has limited validation. With only one language, cross-language validation is unavailable.
 
-Corrections apply to French in memory. The English track remains the timing reference. The app cannot verify lip sync against audio, correct arbitrary edits in different cuts, or determine which file is wrong from a mismatch alone. If both tracks pass duration checks but disagree, automatic pairing prefers English as the reference and retries French. Choose an alternate English release manually if necessary. Manual imports are checked at generation.
+Corrections apply to French in memory. The English track remains the timing reference. The app cannot verify lip sync against audio, correct arbitrary edits in different cuts, or determine which file is wrong from a mismatch alone. When two automatic candidates disagree, Réplique keeps the first accepted track and searches for another release in the other language. Choose an alternate English release manually if necessary. Manual imports are checked at generation.
+
+The Rust tests exercise synthetic timing shifts, frame-rate changes, sparse and unrelated dialogue, download limits and cache validation. For an offline UI check with Python Playwright and Edge installed, run `python desktop/tests/track_quality.py` from the repository root. The test simulates the Tauri bridge and playback request at both window sizes. It uses no account, downloads or media.
 
 Related open-source implementations studied include [Subliminal](https://github.com/Diaoul/subliminal/blob/main/src/subliminal/core.py) for ranked downloads, [Bazarr](https://wiki.bazarr.media/Additional-Configuration/Settings/Subtitles/) for quality thresholds and [ffsubsync](https://github.com/smacke/ffsubsync) for timing and rate estimation. Réplique uses its own Rust implementation.
 

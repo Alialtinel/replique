@@ -7,17 +7,34 @@ mod subs;
 mod validate;
 fn run() -> Result<()> {
     let a: Vec<_> = env::args_os().collect();
-    let min_score = match a.len() {
-        6 if a[4] == "--min-score" => a[5]
-            .to_str()
-            .and_then(|s| s.parse::<f64>().ok())
-            .filter(|s| (0.0..=1.0).contains(s))
-            .ok_or("--min-score must be a number between 0 and 1.")?,
-        // An explicit score always takes precedence over the environment.
-        4 if env::var_os("REPLIQUE_MORE").is_some() => 0.70,
-        4 => 0.80,
-        _ => return Err("Usage: replique-align English.srt French.srt output.ass [--min-score 0.80]".into()),
-    };
+    const USAGE: &str = "Usage: replique-align English.srt French.srt output.ass [--min-score 0.80] [--grouping model|grammar|expressions]";
+    if a.len() < 4 || a.len() % 2 != 0 {
+        return Err(USAGE.into());
+    }
+    let (mut score, mut preference) = (None, None);
+    for pair in a[4..].chunks_exact(2) {
+        let value = pair[1].to_str().ok_or(USAGE)?;
+        match pair[0].to_str() {
+            Some("--min-score") if score.is_none() => {
+                score = Some(
+                    value
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|s| (0.0..=1.0).contains(s))
+                        .ok_or("--min-score must be a number between 0 and 1.")?,
+                );
+            }
+            Some("--grouping") if preference.is_none() => preference = Some(value),
+            _ => return Err(USAGE.into()),
+        }
+    }
+    let grouping = preference.unwrap_or("model");
+    let mode = fast::grouping::Mode::parse(grouping)?;
+    let min_score = score.unwrap_or(if env::var_os("REPLIQUE_MORE").is_some() {
+        0.70
+    } else {
+        0.80
+    });
     let out = Path::new(&a[3]);
     if !out
         .extension()
@@ -40,7 +57,7 @@ fn run() -> Result<()> {
         .as_array()
         .unwrap()
         .iter()
-        .map(|r| fast::align(r, cut, min_score))
+        .map(|r| fast::align(r, cut, min_score, mode))
         .collect();
     let ass = subs::ass(&rows)?;
     let mut dest = fs::OpenOptions::new()
@@ -66,7 +83,7 @@ fn run() -> Result<()> {
         let mut file = std::io::BufWriter::new(&mut file);
         serde_json::to_writer(
             &mut file,
-            &json!({"input":input,"output":rows,"validation":stats,"minScore":min_score}),
+            &json!({"input":input,"output":rows,"validation":stats,"minScore":min_score,"grouping":grouping}),
         )
         .map_err(|e| e.to_string())?;
         file.flush().map_err(|e| e.to_string())?;

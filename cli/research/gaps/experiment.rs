@@ -1,5 +1,5 @@
 //! Offline candidate-generation experiment. Built into the CLI test binary only.
-use super::{align, matches, render, rescore, split, Group, V};
+use super::{align, grouping, matches, render, rescore, split, Group, V};
 use crate::{json, subs, validate};
 use std::{collections::BTreeSet, env, fs, time::Instant};
 
@@ -59,7 +59,10 @@ fn run(row: &V, expand: bool) -> (V, Vec<Choice>) {
             links = rescore::pick(&pool, base, MIN);
         }
     }
-    (render(row, text, lines, &pool, links), pool)
+    (
+        render(row, text, lines, &pool, links, grouping::Mode::Model),
+        pool,
+    )
 }
 
 fn link(i: usize, j: usize) -> Group {
@@ -140,7 +143,7 @@ fn baseline_parity_and_sparse_fallback() {
         json!({"en":"I am ready.", "fr":"Je suis prêt."}),
         json!({"en":"Missing"}),
     ] {
-        let baseline = align(&row, CUT, MIN);
+        let baseline = align(&row, CUT, MIN, grouping::Mode::Model);
         assert_eq!(run(&row, false).0, baseline);
         if row["fr"].is_null() {
             assert_eq!(run(&row, true).0, baseline);
@@ -240,7 +243,7 @@ fn evaluate(input: &[V], labels: &V) {
         let n = ["en", "fr"].map(|k| split(row[k].as_str().unwrap_or("")).words.len());
         let (baseline, pool) = run(row, false);
         assert!(
-            baseline == align(row, CUT, MIN),
+            baseline == align(row, CUT, MIN, grouping::Mode::Model),
             "Baseline parity failed at cue {id}"
         );
         let proposed: Vec<_> = pool.iter().map(|(g, _)| g.clone()).collect();
@@ -299,7 +302,7 @@ fn timed(expand: bool) -> f64 {
             if expand {
                 run(row, true).0
             } else {
-                align(row, CUT, MIN)
+                align(row, CUT, MIN, grouping::Mode::Model)
             }
         })
         .collect();

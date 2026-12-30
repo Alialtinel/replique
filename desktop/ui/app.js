@@ -17,6 +17,7 @@ const samples = [
 
 let video = '', duration = null, tracks = [], selected = 'en'
 let sources = { en: [], fr: [] }, names = { en: '', fr: '' }
+let origins = {}, rejected = [], resultCheck = null
 let rows = [], dest = '', index = 0, savedSettings = ''
 let busy = false, stopping = false, editing = false
 let completed = [], signature = '', revision = 0
@@ -59,7 +60,7 @@ function label(id, text) {
 function currentSettings() {
   if (val('m0') === 'plain') return {method:'plain'}
   const method = val('method')
-  return method === 'model' ? {method, minScore:$('minScore').valueAsNumber} : {method}
+  return method === 'model' ? {method, minScore:$('minScore').valueAsNumber, grouping:val('grouping')} : {method}
 }
 function clearProgress() {
   revision++
@@ -76,6 +77,7 @@ function clearVideo() {
   video = dest = savedSettings = ''
   tracks = []; duration = null; rows = []; index = 0
   sources = {en:[],fr:[]}; names = {en:'',fr:''}
+  origins = {}; rejected = []; resultCheck = null
   $('query').value = ''
   editing = false
   clearProgress()
@@ -101,6 +103,13 @@ function showPreview() {
   $('save').hidden = !!dest
   $('copy').hidden = !dest
   $('flag').hidden = !rows.some(r => r.flagged || r.missing)
+  if (result) {
+    const stats = resultCheck.stats
+    const limited = stats?.short || stats?.limited
+    $('quality').classList.toggle('warning', !!limited)
+    $('quality').textContent = limited ? 'Limited check'
+      : stats && (stats.offset || stats.scale !== 1) ? 'Timing fixed' : 'Track check'
+  }
   preview(index)
 }
 const clock = t => new Date(t).toISOString().slice(11,19)
@@ -144,9 +153,9 @@ function preview(i) {
   $('match').textContent = savedSettings !== JSON.stringify(currentSettings())
     ? 'Use Change subtitles to apply new settings.'
     : r.missing ? 'French is missing on this line.'
-    : gaps ? gaps+' lines without French · Review or change subtitles'
+    : gaps ? gaps+' lines without French'
     : r.flagged ? 'Review this line · No confirmed matches'
-    : dest ? 'Saved · '+(r.count || 0)+' color groups on this line' : 'Save a copy to keep your changes.'
+    : dest ? 'Saved · '+(r.count || 0)+' color '+(r.count === 1 ? 'group' : 'groups')+' on this line' : 'Save a copy to keep your changes.'
 }
 $('lines').addEventListener('pointerover', e => {
   const color = e.target.dataset.color
@@ -169,11 +178,61 @@ on('flag', () => {
   }
 })
 
+function describeTracks(generated) {
+  return ['en','fr'].map(k => langs[k]+' · '+(sources[k].length
+    ? origins[k]+' · '+names[k]+' ('+sources[k].length+(sources[k].length === 1 ? ' cue)' : ' cues)')
+    : generated ? 'Generated translation' : 'No track selected')).join('\n')
+}
+function showCheck(report) {
+  const {stats, info, skipped} = report
+  $('qualityTitle').textContent = report === resultCheck ? 'Track check' : 'Skipped tracks'
+  $('trackInfo').textContent = info
+  const timing = []
+  if (report === resultCheck) {
+    const gaps = rows.filter(r=>r.missing).length
+    if (gaps) timing.push(gaps+' of '+rows.length+' lines lack French. Use Next flagged to review.')
+    if (!stats) timing.push('One source track. No second track to compare.')
+    else if (stats.short) timing.push('Too few cues to check dialogue or correct timing. Original timing used.')
+    else {
+      if (stats.limited) timing.push('Limited dialogue evidence. Check the preview before playback.')
+      const corrections = []
+      if (stats.scale !== 1) corrections.push('×'+stats.scale.toFixed(5))
+      if (stats.offset) corrections.push((stats.offset > 0 ? '+' : '')+stats.offset+' ms')
+      timing.push(corrections.length ? 'French timing adjusted ('+corrections.join(', ')+'). English timestamps preserved.' : 'No timing adjustment needed.')
+    }
+  }
+  $('timingInfo').textContent = timing.join(' ')
+  const evidence = []
+  if (video) evidence.push(duration >= 90000 ? 'Video duration checked ('+clock(duration)+').' :
+    duration ? 'Short video. Duration check skipped.' : 'Video duration unavailable.')
+  if (stats && !stats.short) {
+    evidence.push(Math.round(100*stats.timing)+'% timing agreement. '+stats.hits+' of '+stats.samples+
+      ' sampled lines share words or translations, versus '+stats.control+' out of sync. '+stats.shared+
+      ' possible shared '+(stats.shared === 1 ? 'name.' : 'names.')+' These checks cannot verify every line.')
+  }
+  $('evidence').textContent = evidence.join(' ')
+  $('rejections').hidden = !skipped.length
+  $('rejections').open = report !== resultCheck
+  $('rejectionCount').textContent = skipped.length+' skipped during automatic search'
+  $('reasons').replaceChildren(...skipped.map(item => {
+    const p = document.createElement('p')
+    p.textContent = [langs[item.lang],item.source,item.name].filter(Boolean).join(' · ')+'\n'+item.reason
+    return p
+  }))
+  $('replace').hidden = report !== resultCheck
+  $('trackCheck').showModal()
+  $('trackCheck').scrollTop = 0
+}
+on('quality', () => showCheck(resultCheck))
+on('skipped', () => showCheck({info:describeTracks(false),skipped:rejected}))
+on('replace', () => { $('trackCheck').close(); $('change').click() })
+
 // A track is replaced only once the requested file has been read successfully.
-function load(lang, cues, name) {
+function load(lang, cues, name, origin) {
   if (!cues?.length) throw new Error('The subtitle track is empty.')
   sources[lang] = cues
   names[lang] = name
+  origins[lang] = origin
   clearProgress()
 }
 function showSources(lang = missing(), problem = '') {
@@ -181,12 +240,13 @@ function showSources(lang = missing(), problem = '') {
   page('sources')
   label('movie', video ? nameOf(video) : 'Subtitle files')
   $('back').hidden = !rows.length
+  $('skipped').hidden = !rejected.length
   for (const k of ['en','fr']) {
     const found = !!sources[k].length, button = $(k)
     button.classList.toggle('found',found)
     button.setAttribute('aria-pressed',String(k === lang))
-    button.querySelector('span').textContent = found ? names[k] : 'No track selected'
-    button.title = found ? names[k]+' · '+sources[k].length+' cues' : 'Choose '+langs[k]+' subtitles'
+    button.querySelector('span').textContent = found ? origins[k]+' · '+names[k] : 'No track selected'
+    button.title = found ? origins[k]+' · '+names[k]+' · '+sources[k].length+' cues' : 'Choose '+langs[k]+' subtitles'
   }
   $('issue').className = problem ? 'error' : 'muted'
   $('issue').textContent = problem.replace(/\b(en|fr) (?=release|track)/gi, k=>langs[k.trim().toLowerCase()]+' ') || (hasBoth() ? 'Select a language to change its subtitle track.'
@@ -213,8 +273,9 @@ on('remove', () => {
   clearProgress()
   showSources(selected)
 })
-async function acceptTrack(k,cues,name) {
-  load(k,cues,name)
+async function acceptTrack(k,cues,name,origin = 'OpenSubtitles') {
+  load(k,cues,name,origin)
+  selected = k
   if (video && !editing && hasBoth()) return generate()
   showSources(hasBoth() ? k : missing())
 }
@@ -222,7 +283,7 @@ async function importSrt(k,path) {
   if (!path) return
   const version = revision
   const cues = await call('srt',{path})
-  if (version === revision && !busy) await acceptTrack(k,cues,nameOf(path))
+  if (version === revision && !busy) await acceptTrack(k,cues,nameOf(path),'Imported')
 }
 on('import',async () => importSrt(selected,await call('pick',{kind:selected})))
 on('extract', async () => {
@@ -231,7 +292,7 @@ on('extract', async () => {
   try {
     const cues = await call('media',{path:video,track})
     if (version !== revision || busy) return
-    await acceptTrack(k,cues,'Embedded · '+$('track').selectedOptions[0].text)
+    await acceptTrack(k,cues,$('track').selectedOptions[0].text,'Embedded')
   } finally { $('extract').disabled = false }
 })
 
@@ -272,14 +333,17 @@ async function obtain() {
     stage(0,'Looking for '+(sources.en.length ? 'French' : sources.fr.length ? 'English' : 'English and French')+' subtitles…')
     const found = await call('auto',{path:video,tracks,...sources})
     duration = found.duration
+    rejected = found.rejected || []
     $('query').value = found.title
     // Some early returns include the supplied track as "Imported". Keep its original name.
     for (const k of ['en','fr']) {
-      if (!sources[k].length && found[k]?.cues?.length) load(k,found[k].cues,found[k].name)
+      if (!sources[k].length && found[k]?.cues?.length) load(k,found[k].cues,found[k].name,found[k].source || 'Automatic')
     }
     checkStop()
     if (!hasBoth()) {
       const issues = [...new Set([found.message,found.en?.error,found.fr?.error].filter(Boolean))]
+      const reason = rejected.find(r => !sources[r.lang].length)
+      if (reason) issues.unshift(langs[reason.lang]+' · '+reason.source+' · '+reason.reason)
       showSources(missing(),issues.join(' ') || 'No suitable subtitle track found. Choose another source.')
       return
     }
@@ -356,7 +420,7 @@ async function generate() {
   if (sig !== signature) { completed = []; signature = sig }
   startWork(1,'Checking track length and timing…')
   try {
-    const {rows:paired} = await call('pair',{...sources,duration})
+    const {rows:paired,validation} = await call('pair',{...sources,duration})
     checkStop()
     if (!paired.length) throw new Error('Import at least one subtitle track.')
     if (plain && paired.some(r=>!r.en || !r.fr)) throw new Error('Uncolored output needs both languages on every line.')
@@ -403,6 +467,8 @@ async function generate() {
     $('stop').disabled = true
     stage(3,'Writing the .ass file…')
     rows = completed
+    // Keep diagnostics tied to this preview even if replacement fails or is canceled.
+    resultCheck = {stats:validation, info:describeTracks(true), skipped:rejected}
     completed = []
     signature = ''
     dest = ''

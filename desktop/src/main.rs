@@ -136,9 +136,9 @@ fn api(owner: isize, route: &str, v: V) -> Result<V> {
         "/pair" => {
             let (en, fr) = (arr("en"), arr("fr"));
             let ms = v["duration"].as_u64();
-            for rows in [en, fr] {
+            for (lang, rows) in [("English", en), ("French", fr)] {
                 if !rows.is_empty() {
-                    validate::length(rows, ms)?
+                    validate::length(rows, ms).map_err(|e| format!("{lang} track. {e}"))?
                 }
             }
             if !en.is_empty() && !fr.is_empty() {

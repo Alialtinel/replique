@@ -9,16 +9,16 @@ pub fn length(cues: &[V], video: Option<u64>) -> Result<()> {
             time(c, "end") <= time(c, "start")
                 || time(c, "start") < 0
                 || time(c, "end") > 360000000
-                || !c["text"].is_string()
+                || c["text"].as_str().is_none_or(|s| s.trim().is_empty())
         })
     {
-        return Err("Invalid or empty track".into());
+        return Err("Missing dialogue or invalid cue times. Choose a complete track.".into());
     }
     let last = cues.iter().map(|c| time(c, "end") as u64).max().unwrap();
     if let Some(ms) = video.filter(|&n| n >= 90000) {
         if last > ms + 30000.max(ms / 16) || last + 120000.max(ms / 5) < ms {
             return Err(format!(
-                "Track ends at {} min, video is {} min",
+                "Track ends at {} min, video is {} min. Try a different cut.",
                 last / 60000,
                 ms / 60000
             ));
@@ -205,7 +205,14 @@ pub fn synchronize(en: &[V], fr: &[V]) -> Result<(Vec<V>, V)> {
     length(fr, None)?;
     if en.len().min(fr.len()) < 12 {
         if en.len().max(fr.len()) >= 50 {
-            return Err("Incomplete subtitle track".into());
+            let lang = if en.len() < fr.len() {
+                "English"
+            } else {
+                "French"
+            };
+            return Err(format!(
+                "Missing {lang} dialogue. Choose a full subtitle track."
+            ));
         }
         return Ok((fr.to_vec(), json!({"short":true})));
     }
@@ -226,16 +233,31 @@ pub fn synchronize(en: &[V], fr: &[V]) -> Result<(Vec<V>, V)> {
     let names_bad = recurring >= 5 && shared == 0;
     let meaning = hits >= 3.max(samples / 12) && hits >= 2 * control + 2 && zones >= 3;
     let small = en.len().min(fr.len()) < 50;
-    if score < 0.27
-        || (!small && !meaning && !(shared >= 2 && score >= 0.64 && hits > control + 2))
+    if score < 0.27 {
+        return Err(format!(
+            "Incompatible timing ({:.0}% agreement after correction). Try a different cut.",
+            100. * score
+        ));
+    }
+    if (!small && !meaning && !(shared >= 2 && score >= 0.64 && hits > control + 2))
         || (names_bad && (!meaning || score < 0.5))
         || (small && hits < 2 && shared == 0)
     {
-        return Err(format!("Dialogue mismatch ({shared} recurring names shared, {hits}/{samples} samples, {:.0}% timing agreement)",100.*score));
+        if samples == 0 {
+            return Err(
+                "Weak dialogue evidence. No comparable words found. Try a fuller release.".into(),
+            );
+        }
+        if !names_bad && (samples < 12 || (hits > 0 && hits >= control)) {
+            return Err(format!(
+                "Weak dialogue evidence ({hits}/{samples} samples agree). Try a fuller release."
+            ));
+        }
+        return Err(format!("Dialogue mismatch ({hits}/{samples} samples, {shared} recurring names shared). Check the film or release."));
     }
     Ok((
         adjusted,
-        json!({"scale":scale,"offset":offset,"timing":score,"shared":shared,"recurring":recurring,"hits":hits,"samples":samples,"control":control,"zones":zones}),
+        json!({"scale":scale,"offset":offset,"timing":score,"shared":shared,"recurring":recurring,"hits":hits,"samples":samples,"control":control,"zones":zones,"limited":!meaning}),
     ))
 }
 #[test]
@@ -260,4 +282,84 @@ fn rejects_long_track() {
         Some(5860150)
     )
     .is_err())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lines(n: i64, text: &str) -> Vec<V> {
+        (0..n)
+            .map(|i| {
+                let t = 5000 + 4743 * i + (i * 719 % 1879);
+                json!({"start":t,"end":t+1000,"text":format!("{text}{}", i % 7)})
+            })
+            .collect()
+    }
+
+    #[test]
+    fn corrected_pair_preserves_inputs_and_english_timestamps() {
+        let en = lines(120, "Wait for Rowan");
+        for scale in [1., 25. / 24.] {
+            let mut fr = lines(120, "Voici Rowan");
+            for row in &mut fr {
+                for key in ["start", "end"] {
+                    row[key] = json!(((time(row, key) + 3500) as f64 * scale).round() as i64);
+                }
+            }
+            let original = fr.clone();
+            let (adjusted, stats) = synchronize(&en, &fr).unwrap();
+            assert_eq!(fr, original);
+            assert_eq!(stats["offset"], -3500);
+            assert!((stats["scale"].as_f64().unwrap() * scale - 1.).abs() < 1e-6);
+            assert_eq!(stats["shared"], 7);
+            assert_eq!(stats["hits"], 120);
+            let pairs = crate::subs::pair(&en, &adjusted);
+            for (row, source) in pairs.as_array().unwrap().iter().zip(&en) {
+                assert_eq!(row["start"], source["start"]);
+                assert_eq!(row["end"], source["end"]);
+                assert!(row["fr"].is_string());
+            }
+        }
+    }
+
+    #[test]
+    fn short_sparse_and_incomplete_are_distinct() {
+        let short = lines(6, "Hi");
+        let (unchanged, stats) = synchronize(&short, &short).unwrap();
+        assert_eq!(stats["short"], true);
+        assert_eq!(unchanged, short);
+        let sparse = lines(60, "Hi");
+        assert!(synchronize(&sparse, &sparse)
+            .unwrap_err()
+            .contains("Weak dialogue"));
+        assert!(synchronize(&sparse, &short)
+            .unwrap_err()
+            .contains("Missing French"));
+    }
+
+    #[test]
+    fn incompatible_cuts_are_not_silently_retimed() {
+        let en = lines(40, "Wait for Rowan");
+        let mut fr = lines(40, "Voici Rowan");
+        for cue in &mut fr {
+            for key in ["start", "end"] {
+                cue[key] = json!(time(cue, key) + 600_000);
+            }
+        }
+        assert!(synchronize(&en, &fr)
+            .unwrap_err()
+            .contains("Incompatible timing"));
+    }
+
+    #[test]
+    fn unrelated_film_with_identical_timing_is_rejected() {
+        let en = lines(120, "Wait for Rowan");
+        let fr = lines(120, "Attends Pascal");
+        let err = synchronize(&en, &fr).unwrap_err();
+        assert!(
+            err.contains("Dialogue mismatch") && err.contains("0/120"),
+            "{err}"
+        );
+    }
 }

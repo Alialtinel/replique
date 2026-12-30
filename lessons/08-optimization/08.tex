@@ -1,0 +1,153 @@
+\def\id{08}\def\titletext{Constrained optimization}
+\documentclass[11pt,oneside]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[paperwidth=183mm,paperheight=255mm,top=23mm,bottom=22mm,left=18mm,right=18mm,headheight=23pt,headsep=8pt,footskip=27pt]{geometry}
+\usepackage{amsmath,amssymb,newtxtext,newtxmath}
+\usepackage[scale=.97]{sourcesans}
+\usepackage{microtype,booktabs,array,tabularx,ragged2e,fancyhdr,xcolor}
+\usepackage[most]{tcolorbox}
+\usetikzlibrary{positioning}
+\usepackage{hyperref,bookmark}
+\definecolor{ink}{HTML}{1D283D}
+\definecolor{cool}{HTML}{4C5E78}
+\definecolor{indigo}{HTML}{4741B2}
+\definecolor{ocean}{HTML}{26569E}
+\definecolor{teal}{HTML}{00655B}
+\definecolor{mint}{HTML}{EAF7F1}
+\definecolor{steel}{HTML}{DDE4ED}
+\definecolor{mist}{HTML}{F3F5F9}
+\definecolor{warm}{HTML}{994818}
+\definecolor{ice}{HTML}{F5F9FF}
+\hypersetup{pdftitle={Réplique \id\space / \titletext},pdfauthor={Réplique learning series},colorlinks=true,linkcolor=indigo,urlcolor=ocean,bookmarksopen=true,pdfdisplaydoctitle=true}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries\color{indigo}RÉPLIQUE\quad\textcolor{cool}{/}\quad\color{ink}Applied NLP and machine learning}
+\fancyhead[R]{\sffamily\small\bfseries\color{indigo}LESSON \id}
+\fancyfoot[L]{\sffamily\small\color{cool}\titletext}
+\fancyfoot[R]{\sffamily\bfseries\color{indigo}\thepage\enspace\textcolor{cool}{/ 5}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{steel}\leaders\hrule height .6pt\hfill}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5.6pt}
+\setlength{\emergencystretch}{1.3em}
+\setlength{\abovedisplayskip}{6pt}\setlength{\belowdisplayskip}{6pt}
+\renewcommand{\arraystretch}{1.2}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\lab}[1]{{\sffamily\bfseries\color{indigo}#1}}
+\newcommand{\key}[1]{{\sffamily\bfseries\color{ink}#1}}
+\newcommand{\cd}[1]{{\small\ttfamily #1}}
+\newcommand{\lk}{\ensuremath{\leftrightarrow}}
+\newcommand{\go}[3]{\ifnum#1=#2{\color{indigo}\bfseries #3}\else\hyperlink{sec#2}{\textcolor{cool}{#3}}\fi}
+\newcommand{\pg}[3]{\ifnum#1>1\clearpage\fi\hypertarget{sec#1}{}\pdfbookmark[1]{#3}{mark#1}
+{\sffamily\fontsize{9.3}{12}\selectfont\go{#1}{1}{01\enspace Question}\hfill\go{#1}{2}{02\enspace Method}\hfill\go{#1}{3}{03\enspace Réplique}\hfill\go{#1}{4}{04\enspace Practice}\hfill\go{#1}{5}{05\enspace Solutions}\par}
+\vspace{9pt}{\sffamily\small\bfseries\color{teal}\MakeUppercase{#2}\par}\vspace{-2pt}
+{\sffamily\bfseries\fontsize{24}{26}\selectfont\color{ink}#3\par}\vspace{3pt}}
+\newcommand{\sub}[1]{\par\vspace{3pt}{\sffamily\bfseries\large\color{ink}#1\par}\nobreak\vspace{-2pt}}
+\newcommand{\foot}[1]{\par\vfill{\sffamily\color{cool}\fontsize{9.6}{11.5}\selectfont \textbf{Source}\quad #1\par}}
+\tcbset{lesson/.style={enhanced,sharp corners,boxrule=.6pt,left=3mm,right=3mm,top=2.3mm,bottom=2.3mm,before skip=7pt,after skip=7pt,coltext=ink}}
+\newtcolorbox{concept}{lesson,colback=ice,colframe=ocean!70}
+\newtcolorbox{worked}{lesson,colback=mist,colframe=mist}
+\newtcolorbox{practice}{lesson,colback=mint,colframe=mint,borderline west={2pt}{0pt}{teal}}
+\newcommand{\q}[3]{\begin{practice}\hypertarget{q#1}{}\key{#1\quad #2}\hfill\hyperlink{r#1}{\sffamily\small Check answer}\par #3\end{practice}}
+\newcommand{\ans}[2]{\par\hypertarget{r#1}{}\key{#1\quad #2}\hfill\hyperlink{q#1}{\sffamily\small Back to task}\par\nobreak}
+\newcommand{\nb}[1]{\begin{worked}\lab{Notebook \id}\enspace #1\end{worked}}
+\newcommand{\checkpoint}[1]{\begin{concept}\key{Checkpoint}\enspace #1\end{concept}}
+\newcommand{\twolines}[2]{\begin{worked}\key{EN}\quad #1\par\key{FR}\quad #2\end{worked}}
+\newcommand{\tbl}[2]{{\par\centering\sffamily\small\begin{tabularx}{\linewidth}{@{}#1@{}}\toprule #2\\\bottomrule\end{tabularx}\par}}
+\newcommand{\tagline}[1]{\par{\sffamily\color{cool}\small #1\par}}
+\newcommand{\barrow}[4]{\noindent\hbox to 102pt{\sffamily\small #1\hfil}\textcolor{#4}{\rule{#2pt}{7pt}}\hspace{6pt}{\sffamily\bfseries\small #3}\par}
+\begin{document}
+\color{ink}\raggedbottom\linespread{1.07}\selectfont
+\pg{1}{Selection after classification}{Which matches should we keep?}
+Imagine you have already generated a translation. The classifier has scored three ways of connecting its words. You have a different job now. Decide which links the learner will see together.
+\twolines{I understand.}{Je comprends.}
+\tbl{lYYr}{\textbf{Link}&\textbf{English}&\textbf{French}&\textbf{Score}\\\midrule
+A&I&Je&0.81\\B&understand&comprends&0.83\\C&I understand&Je comprends&0.90}
+\begin{concept}
+\key{Predict first.} Cross out all scores below 0.80. Circle the highest remaining score. A word can only have one color. Which links are still possible? What would you pick for a learner studying individual words?
+\end{concept}
+\sub{A locally attractive decision}
+The greedy rule takes C first. A needs the first word on both sides, already used by C. B needs the second word on both sides, also taken. So the algorithm stops with one link worth 0.90.
+\sub{An opportunity cost}
+If we give up C, A and B can coexist. For an objective that adds scores, they offer $0.81+0.83=1.64$. The best alternative forgone by taking C is worth 1.64. The \emph{net loss} relative to that alternative is $1.64-0.90=0.74$.
+\begin{worked}
+\lab{Keep three questions apart}\par
+\textbf{Generation}\quad Did anyone propose A and B?\\
+\textbf{Classification}\quad How plausible is each proposed link?\\
+\textbf{Selection}\quad Which combination best serves the learner?
+\end{worked}
+The number 1.64 is a sum of utilities. It is not a probability. The example uses invented scores to expose a decision, without assuming the real classifier is calibrated.
+\foot{Original example. Compare the \href{https://github.com/Alialtinel/replique/blob/c19d388/desktop/src/rescore.rs\#L715}{greedy selector in the desktop app}.}
+
+\pg{2}{A binary optimization problem}{Write the constraints by hand}
+Let $G$ be the proposals that survived the cutoff. For each proposal $g$, record the sets of English and French positions it uses, $E_g$ and $F_g$. Number positions separately in each language. Define $x_g=1$ if we print link $g$ and $x_g=0$ otherwise.
+\begin{concept}
+\key{Weighted set packing}\quad Pick disjoint groups with the greatest total value.
+\begin{align*}
+\max_{x}\quad &\sum_{g\in G} w_g x_g\\
+\text{subject to}\quad &\sum_{g:\,i\in E_g} x_g \le 1 &&\text{for each English position }i,\\
+ &\sum_{g:\,j\in F_g} x_g \le 1 &&\text{for each French position }j,\\
+ &\sum_{g\in G} x_g \le 9,\qquad x_g\in\{0,1\} &&\text{for every }g\in G.
+\end{align*}
+\end{concept}
+A less-than-or-equal sign permits a white word. Equality would demand a translation even for an omitted word. The final budget assigns at most nine distinct colors within one cue.
+\sub{One column per proposal}
+Write a 1 wherever the column uses the row's resource. With $x=(x_A,x_B,x_C)^\top$, the table is the matrix inequality $Mx\le b$.
+\tbl{Yrrrr}{\textbf{Resource}&\textbf{A}&\textbf{B}&\textbf{C}&\textbf{Limit}\\\midrule
+English 0\quad I&1&0&1&1\\
+English 1\quad understand&0&1&1&1\\
+French 0\quad Je&1&0&1&1\\
+French 1\quad comprends&0&1&1&1\\
+Colors&1&1&1&9}
+\sub{Check a solution before you value it}
+For $x=(1,0,1)^\top$, row one gives $1+0+1=2>1$. Reject it regardless of score. For $(1,1,0)^\top$ the row totals are $(1,1,1,1,2)^\top$. Each fits. Of the eight binary vectors, five are feasible, including selecting nothing.
+\foot{The lab builds this matrix, enumerates all vectors and calls \href{https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.milp.html}{SciPy's mixed-integer solver}.}
+
+\pg{3}{Where mathematics meets meaning}{What should a link be worth?}
+\twolines{Give up!}{Laisse tomber !}
+Suppose our model offers \emph{give} \lk\ \emph{laisse} at 0.81, \emph{up} \lk\ \emph{tomber} at 0.83 and the whole idiom at 0.90. These deliberately implausible fragment scores reproduce page 1 exactly. The optimum still splits the expression. Teaching that \emph{up} translates as \emph{tomber} would mislead the learner.
+\begin{concept}
+\key{Try a cost per link.} Write $w_g=s_g-\lambda$. The split earns $1.64-2\lambda$ and the whole earns $0.90-\lambda$. Subtraction gives the split's advantage $0.74-\lambda$. At $\lambda=0.75$ the whole wins by 0.01. This would also merge the useful pair on page 1.
+\end{concept}
+The two tables have identical scores and conflicts. A single cost cannot distinguish them. We need evidence about idioms and a reference for the requested learning mode. A cutoff removes candidates first. A cost changes how the remaining sets compete.
+\sub{Position sets allow two useful cases}
+\tbl{YY}{\textbf{Split negation}&\textbf{Reordered roles}\\\midrule
+I do not know& I miss you\\
+Je ne sais pas& Tu me manques\\
+not \lk\ ne \ldots\ pas \quad $\{2\}\lk\{1,3\}$&I \lk\ me \quad $\{0\}\lk\{1\}$\\
+know \lk\ sais \quad $\{3\}\lk\{2\}$&miss \lk\ manques \quad $\{1\}\lk\{2\}$\\
+do can stay white&you \lk\ Tu \quad $\{2\}\lk\{0\}$}
+The gap between \emph{ne} and \emph{pas} remains available for \emph{sais}. The person missing someone in English is represented by \emph{me} in French. Crossing lines are legal because no token is used twice.
+\sub{How to test this in the app}
+Freeze the proposals and scores. Change only the selection rule. Count exact groups against independent labels for each mode, including idioms. Time full local tracks through ASS export. Enumeration grows as $2^{|G|}$, so compare solver overhead and check difficult cues before shipping anything.
+\foot{Illustrative utilities throughout. The lab tests constraints separately from linguistic correctness.}
+
+\pg{4}{Try it before opening the solutions}{A small decision on paper}
+\begin{worked}
+\lab{A new cue}\par
+EN\quad I / do / not / know\qquad FR\quad Je / ne / sais / pas\par
+Use positions starting at zero. Take a cutoff of 0.80, an initial cost of zero and a budget of nine colors.
+\end{worked}
+\tbl{lYYr}{\textbf{Link}&\textbf{English}&\textbf{French}&\textbf{Score}\\\midrule
+D&I&Je&0.88\\E&not&ne \ldots\ pas&0.82\\F&know&sais&0.86\\G&do not know&ne sais pas&0.94}
+\q{A}{Map the conflicts}{Write the two position sets for E. Write the constraint for French position 2. Can E and F share a solution? Which other links become impossible when you choose G?}
+\q{B}{Choose a reading}{List the links and total value under greedy selection. Repeat under exact maximization. Now limit yourself to two colors. Which feasible solution wins and what is the loss in objective value compared with nine colors?}
+\q{C}{Change one assumption}{Restore nine colors. What value of $\lambda$ makes the two readings tie? Compute the winning solution at 0.75. If the classifier never proposed E, could any choice of $\lambda$ recover that exact group?}
+\nb{Run the small example first. Draw the four columns for D through G before running the practice section. Change only the color budget. Predict which rows will be tight, then compare the exhaustive search and solver.}
+\foot{All scores on this page are constructed. A tight constraint has no unused capacity.}
+
+\pg{5}{Worked solutions}{Check both feasibility and value}
+\ans{A}{The negation skips a word}
+$E_{\mathrm E}=\{2\}$ and $F_{\mathrm E}=\{1,3\}$. Only F and G use French position 2, so the constraint is $x_F+x_G\le1$. E and F have disjoint position sets in each language. They can coexist. G blocks both of them, but leaves D available.
+\begin{worked}
+\lab{Diagnostic}\quad Treating $\{1,3\}$ as the entire interval $[1,3]$ would incorrectly block \emph{sais}. A word's position belongs to just one language, so a 2 in English can coexist with a 2 in French.
+\end{worked}
+\ans{B}{One less color can change the reading}
+Greedy takes G first and then D. Its total is $0.94+0.88=1.82$. If we exclude G, D, E and F are compatible and all have positive value. They give $0.88+0.82+0.86=2.56$. This comparison covers all possibilities because every set either contains G or excludes it.
+
+With two colors, the best set excluding G is D and F, worth 1.74. With G we can still reach 1.82. The best feasible value thus drops by $2.56-1.82=0.74$. This is the value of relaxing the cap from two to three for this cue.
+\ans{C}{Compare alternatives that differ}
+Cancel D, which appears in both sets. Solve $0.82+0.86-2\lambda=0.94-\lambda$ to get $\lambda=0.74$. At 0.75 the detailed set earns $2.56-2.25=0.31$. D and G earn $1.82-1.50=0.32$. All remaining adjusted values are positive, so dropping a link cannot help within either case.
+
+If E was never generated, there is no $x_E$ for the optimizer to turn on. This is a proposal failure. Changing the penalty cannot repair it.
+\checkpoint{Explain why two different subtitles can yield the same optimization problem yet need different colors. Which measurement would convince you to change the selector?}
+\foot{Continue with Lesson 09 for one way to add information about a word's context.}
+\end{document}

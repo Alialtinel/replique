@@ -81,7 +81,11 @@ header { height:66px; flex:none; margin-right:-4px }
 #output { display:grid; gap:8px; margin-top:auto }
 #time { font-variant-numeric:tabular-nums }
 #match { font-size:12px }
-#copy { flex:none }
+#copy,#quality,#skipped,#back { flex:none }
+#trackCheck p { font-size:13px; user-select:text; white-space:pre-line }
+#trackCheck #trackInfo { background:var(--wash); padding:10px; border-radius:9px }
+#trackCheck #reasons p { margin-top:8px }
+#quality.warning { color:var(--danger) }
 .work { margin:auto; width:100%; display:grid; gap:15px; padding-inline:18px }
 #stages { list-style:none; display:grid; gap:16px; padding:8px 0; color:var(--dim) }
 #stages li { display:flex; align-items:center; gap:12px }
@@ -124,6 +128,15 @@ summary { color:var(--ink); font-weight:580; cursor:pointer; padding:4px 0 }
 .scores { gap:6px }
 .scores button { flex:1; padding-inline:4px; font-size:13px }
 .scores input { width:80px; padding:8px }
+#compareGrouping { margin-top:5px; font-size:13px }
+.readings { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px;
+            border-radius:9px; background:#142729; color:#6ee7ff; line-height:1.55 }
+.readings strong { display:block; color:white; margin-bottom:3px }
+.readings [lang=fr] { margin-top:5px }
+.readings b { color:#ffcf70; font-weight:inherit }
+.readings em { color:#ff97bd; font-style:normal }
+.readings span { color:#8cf2ae }
+.readings i { color:#c5a8ff; font-style:normal }
 #pairs .row { margin-top:8px; border-left:6px solid; padding-left:9px }
 #pairs input { flex:1 }
 #results { display:grid; gap:7px; margin-top:12px; overflow-wrap:anywhere }
