@@ -1,0 +1,37 @@
+**/target/
+**/gen/
+**/__pycache__/
+*.exe
+*.dll
+*.audit.json
+/outputs/
+
+# Local study files, movie data and optional runtime components
+/learning/
+**/engine/
+**/VLC/
+**/dictionaries/
+**/Subtitles/
+*.gguf
+*.mp4
+*.mkv
+*.avi
+*.mov
+*.webm
+*.srt
+*.ass
+*.vtt
+!cli/examples/*.srt
+!cli/examples/*.ass
+!desktop/examples/*.srt
+!desktop/examples/*.ass
+
+# Local environment and working files
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.log
+.venv/
+.worktrees/

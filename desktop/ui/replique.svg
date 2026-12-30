@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>Réplique</title>
+  <g fill="#20594f">
+    <path d="M3 22h58v28a10 10 0 0 1-10 10H13A10 10 0 0 1 3 50Z"/>
+    <g transform="rotate(-8 3 20)">
+      <path d="M3 20v-4a7 7 0 0 1 7-7h44a7 7 0 0 1 7 7v4Z"/>
+      <path fill="#fff8e9" d="M16 9h8l-7 11H9Zm17 0h8l-7 11h-8Zm17 0h8l-7 11h-8Z"/>
+    </g>
+  </g>
+  <g stroke-width="6" stroke-linecap="round">
+    <path stroke="#80ebda" d="M15 35h15m4 12h15"/>
+    <path stroke="#ffce82" d="M42 35h7M15 47h7"/>
+  </g>
+</svg>

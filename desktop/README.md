@@ -1,0 +1,94 @@
+# Réplique
+
+*Learn languages through cinema.*
+
+Réplique makes reusable English and French ASS subtitles for VLC. It runs on Windows x64. The Tauri 2 executable uses its own Windows WebView2 window. Keep WebView2Loader.dll beside the executable. No browser tab or web server is needed for the interface.
+
+## Matching method
+
+- **Local alignment model** uses up to nine colors per cue. It combines English–French vocabulary ranks, expressions, word order and nearby matches using 84 decision trees. The **Minimum match score** applies only to this method. Choose **Stricter · 0.80** (the default, previously Precise) or **Broader · 0.70** (previously More matches). The Custom field accepts scores from 0 to 1 in steps of 0.01. Lower scores admit more matches and can introduce mistakes. The cutoff is a model score, not a percentage of correct matches.
+- **Dictionary & phrase rules** uses fixed expressions and unambiguous word pairs.
+- **Language model (LLM)** asks the configured provider to check each subtitle, propose links and verify them. This can take hours for a full movie.
+
+Open the gear to change the method or score. To apply a change to an existing result, choose **Change subtitles** then **Generate subtitles**. Changing the method or active score starts a new run if you stopped partway through generation.
+
+The local model is in src/expanded.rs and src/rescore.rs. Data and training details are in ATTRIBUTION.md. To try a rebuilt version beside an existing installation, copy the built binary there under a new filename. Keep the original executable and media components.
+
+## Upgrading an existing installation
+
+Version 0.4.2 moves the existing WebView profile to %LOCALAPPDATA%/org.replique.studio and the subtitle cache to %LOCALAPPDATA%/Replique/Subtitles before opening the window. An existing destination is preserved. The app copies the saved OpenSubtitles account within Windows Credential Manager and checks that both entries match before removing the old one. A different existing account takes precedence and is never overwritten by the upgrade. The Forget command clears both entries. Previous ASS files that differ only in the title can still be reused without rewriting them.
+
+## First run
+
+1. Open **Replique.exe** or use the **Réplique** desktop shortcut. To enable online retrieval, open the gear, select **OpenSubtitles account** and save your API key and account once. Both local tracks can be used offline without a key.
+2. Drop a video into the window or choose **Choose a video**. Réplique checks for nearby files such as Movie.en.srt and Movie.fr.srt, embedded text tracks and cached downloads. It searches OpenSubtitles for any missing tracks if configured.
+3. With both tracks available, Réplique checks timing, matches the dialogue and saves **Movie.en-fr.ass** beside the video. It reuses an identical file or adds a version number to avoid overwriting changes. The gear also lets you choose a location each time.
+4. Select **Open in VLC** to play the video with the saved file. Réplique only previews subtitle text. The video is never written to.
+
+### When a track is missing
+
+The available track stays loaded. Select the missing language, then import an SRT, pick an embedded track, search other releases or retry automatic search. If you only have one track, you can explicitly request translation. This can take hours. Use **Pause** and **Resume generation** in the same window with the same settings. Closing discards unfinished work.
+
+### Changing the result
+
+**Change subtitles** lets you replace either track before regenerating. Local matching flags English lines without timed French text. **Review** lets you correct a line or link manually. Each row pairs one English expression with one French expression. Separate fragments with a vertical bar, for example **not** paired with **ne|pas**. Each fragment must occur uniquely and match the case and accents of the text. Clear a field to remove a link, then save the edited result under a fresh filename.
+
+To generate without a video, choose **Use .srt files**, import both tracks and choose **Generate subtitles**. You can try the two SRTs in the examples folder.
+
+## Release validation and synchronization
+
+Réplique checks automatic candidates and existing cache entries before use. It probes the video with FFmpeg, checks cue structure and the final timestamp with a margin for credits and rate differences, then compares both tracks when available. Search ranking favors a matching movie identifier, matching release names, human translations and releases with known frame rates. An unsuitable result can trigger another download. The limit is three attempts per missing language per automatic lookup. Each request may consume quota.
+
+Réplique estimates a global delay within three minutes and tests common 23.976, 24 and 25 fps conversions against the English timeline. It samples dialogue across the film, compares vocabulary translation and repeated name matches with distant dialogue, and rejects weak matches. These are local heuristics. The name count includes capitalized words that may be ordinary nouns. A short clip with fewer than 12 cues on either side has limited validation. With only one language, cross-language validation is unavailable.
+
+Corrections apply to French in memory. The English track remains the timing reference. The app cannot verify lip sync against audio, correct arbitrary edits in different cuts, or determine which file is wrong from a mismatch alone. If both tracks pass duration checks but disagree, automatic pairing prefers English as the reference and retries French. Choose an alternate English release manually if necessary. Manual imports are checked at generation.
+
+Related open-source implementations studied include [Subliminal](https://github.com/Diaoul/subliminal/blob/main/src/subliminal/core.py) for ranked downloads, [Bazarr](https://wiki.bazarr.media/Additional-Configuration/Settings/Subtitles/) for quality thresholds and [ffsubsync](https://github.com/smacke/ffsubsync) for timing and rate estimation. Réplique uses its own Rust implementation.
+
+## What to expect
+
+French appears above English. Colors reset each cue. Words without reliable links stay white. The dictionary checks individual word candidates for ambiguity in both directions. It can miss idioms or highlight false friends. Review the selected release and timings.
+
+**Language model (LLM)** handles each cue in separate steps.
+
+1. Translate only a missing line. The translator sees up to two surrounding cues on each side. Supplied text takes priority.
+2. Check the complete pair in a separate model request. Failed checks leave both lines white. Use **Next flagged** and **Review** to inspect or correct them before exporting.
+3. Propose up to six word and phrase matches between the fixed lines. This step cannot rewrite either line.
+4. Request an independent yes or no decision on each proposed link without sending the aligner's confidence. Rust rejects malformed vote counts, missing fragments, ambiguous repeats, overlaps, and pairs that simply cover both full sentences of more than two words each. Only approved links receive colors.
+
+The AI mode uses separate requests to one local model. Choose different models for translation, alignment and independent checks under **Settings** → **Translation and language models** if desired. A separate request can repeat the same model's mistakes. Review important dialogue. Short idioms may remain white. Review changes are manual and take precedence over AI checks.
+
+English timing takes priority. Each French cue joins its best English overlap if they share at least half the shorter cue. A longer French line can carry across another English cue if it covers at least 65% of that cue and no primary match exists. Missing translations are generated. Unpaired French cues are omitted when English is present. Different cuts, timing offsets and split dialogue can require correction. French-only input keeps French timing. ASS stores centiseconds, so times round to the nearest 10 ms with a minimum one-centisecond duration.
+
+Supports UTF-8, BOM-marked UTF-16 and Windows-1252 SRT. Multiline cues are flattened, common formatting tags removed and ASS control characters replaced with safe equivalents. Embedded bitmap subtitles such as PGS need OCR elsewhere. No transcription or streaming integration is included.
+
+## Providers and privacy
+
+- **Local model** starts llama.cpp on loopback on demand. It processes one cue with up to two nearby cues on each side. The app shuts the model server down when you close its window. The engine folder is optional if using another provider.
+- **Ollama**, **OpenAI** and **Custom** use a chat completions endpoint. Check the model name and URL before generating. Hosted providers receive the text required by their stage. Translation and translation checks include nearby cues. Alignment and link checks use just the current pair. Allow for up to four paid model requests per cue. Use a trusted HTTPS endpoint. Local HTTP endpoints require localhost or 127.0.0.1 with an explicit port. Disable JSON mode for providers without that option.
+- **Paired files only** exports synchronized text without color or AI. All base cues need matching French text.
+- **OpenSubtitles** credentials are saved in Windows Credential Manager as Replique/OpenSubtitles/v1 for the current Windows account. The interface receives saved status only. Use **Forget** to remove the entry. AI provider keys are session-only.
+- The app sends OpenSubtitles the cleaned title, inferred year or episode when recognized, and a movie identifier derived from file size and the first and last 64 KiB. The video is never uploaded. Automatic downloads count against your service quota. Successful downloads for videos at least 128 KiB are cached as readable subtitle text under %LOCALAPPDATA%/Replique/Subtitles. Forgetting credentials leaves those files intact. An authenticated French download was tested with the desktop app. Retry and cache behavior were also tested with simulated responses.
+- The separately licensed optional MUSE data in dictionaries/ is for noncommercial use. See dictionaries/NOTICE.md. The source archive excludes that data. The executable loads it at runtime if present.
+
+## Building and sharing
+
+The desktop source directory contains the code, matching data and examples. Optional media tools and local AI components are separate. With stable Rust MSVC for Windows x64, Visual Studio C++ build tools and WebView2 installed, run `cargo test` and `cargo build --release --locked` from the folder containing Cargo.toml. The binary is target/release/replique.exe. It uses Windows curl.exe. No Node or Python runtime is needed.
+
+The packaged Windows build was compiled with Rust 1.101 GNU, Rust's self-contained GCC linker for dependencies, and LLVM-MinGW tools for dlltool and Windows resources. When using this toolchain, ensure that LLVM's gcc alias does not shadow Rust's bundled GCC. Use the following command for the final link, since the default GNU link crashed on this machine.
+
+```
+cargo rustc --release --locked -- -C linker=rust-lld.exe -C linker-flavor=ld.lld -C link-self-contained=yes
+```
+
+For GNU builds copy WebView2Loader.dll from the webview2-com-sys crate's x64 directory beside the executable. To build the test harness use the same command with --tests before the double dash, then run the resulting test executable with the loader beside it.
+
+Optional components are discovered relative to the executable. The local installation is set up with the following separate third-party components. Their own licenses apply. Share the source archive independently of these binaries.
+
+- engine/llama-server.exe with its DLLs from [llama.cpp b13735](https://github.com/ggml-org/llama.cpp/releases/tag/b13735), Windows CPU x64. See engine/LICENSE-llama.txt and LICENSE-LLVM-OpenMP.
+- engine/model.gguf from [Unsloth Qwen3-4B-Instruct-2507 Q4_K_M](https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF), SHA-256 3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597. See engine/LICENSE-Qwen.txt.
+- ffmpeg.exe from imageio-ffmpeg 0.8.2, Gyan Windows essentials 9.0.2. See LICENSE-FFmpeg.txt and the [FFmpeg project](https://ffmpeg.org/). A PATH installation also works.
+- [VLC 3.0.21](https://download.videolan.org/pub/videolan/vlc/3.0.21/win64/) in VLC/ with COPYING.txt. Réplique looks for vlc.exe beside the app, in the standard Program Files location, in VLC/, then on PATH.
+
+Réplique's own source is MIT licensed. The UI is embedded from ui/index.html. src/subs.rs handles timing, alignment validation and export. src/pipeline.rs controls each translation and alignment step and validates results. src/provider.rs contains model and discovery adapters. src/local.rs manages the optional engine. src/main.rs provides Windows dialogs, media commands and the Tauri command bridge.
+

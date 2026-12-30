@@ -1,0 +1,10 @@
+[package]
+name="replique-align"
+version="0.4.2"
+edition="2021"
+license="MIT"
+[dependencies]
+serde_json="1"
+encoding_rs="0.8"
+[profile.release]
+strip=true

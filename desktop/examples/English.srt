@@ -1,0 +1,11 @@
+1
+00:00:01,000 --> 00:00:04,000
+I am not ready.
+
+2
+00:00:04,400 --> 00:00:07,500
+It's raining cats and dogs outside.
+
+3
+00:00:08,000 --> 00:00:11,140
+Let's wait for the bus.

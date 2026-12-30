@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Réplique</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="app.js"></script>
+  <script defer src="settings.js"></script>
+</head>
+<body>
+<svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="gear" viewBox="0 0 24 24"><path d="m9 4 .7-2h4.6l.7 2 2.3 1.3 2.1-.3 2.2 4-1.5 1.7v2.6l1.5 1.7-2.2 4-2.1-.3-2.3 1.3-.7 2H9.7L9 20l-2.3-1.3-2.1.3-2.2-4 1.5-1.7v-2.6L2.4 9l2.2-4 2.1.3Z"/><circle cx="12" cy="12" r="3.5"/></symbol>
+  <symbol id="folder" viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v1H4Zm0 4H2l2 10a2 2 0 0 0 2 1.5h12A2 2 0 0 0 20 19l2-10h-2"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+  <symbol id="cc" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="M6 12h5m3 0h4M6 16h3m3 0h6"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="triangle" viewBox="0 0 24 24"><path d="M6 4.8Q6 3 8 4l12 7q1.5 1 0 2L8 20q-2 1-2-.8Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M2.5 12h19"/></symbol>
+</svg>
+<main>
+  <header class="row">
+    <img class="mark" src="replique.svg" width="40" height="40" alt="">
+    <div class="identity grow">
+      <h1>Réplique</h1>
+      <p>Learn languages through cinema.</p>
+    </div>
+    <button id="reset" class="link" hidden><svg><use href="#plus"/></svg>New video</button>
+    <button id="settings" class="icon" aria-label="Settings" title="Settings"><svg><use href="#gear"/></svg></button>
+  </header>
+
+  <section id="previewPage" class="page">
+    <div id="ready" class="row" hidden>
+      <span class="tick"><svg><use href="#check"/></svg></span>
+      <div class="grow"><h2 id="readyTitle">Subtitles ready</h2><div class="truncate muted" id="filename"></div></div>
+      <button id="change" class="link">Change subtitles</button>
+    </div>
+    <div id="sample">
+      <div class="row">
+        <svg><use href="#cc"/></svg><span class="grow" id="badge">Sample subtitles</span>
+        <button id="prev" class="icon" aria-label="Previous line"><svg><use href="#chevron"/></svg></button>
+        <button id="next" class="icon" aria-label="Next line"><svg><use href="#chevron"/></svg></button>
+      </div>
+      <div id="lines" aria-live="polite"></div>
+      <div class="row" id="legend"><i></i>Matching colors show what goes together</div>
+      <input type="range" min="0" max="0" value="0" id="seek" aria-label="Preview cue" hidden>
+    </div>
+    <div id="home">
+      <div class="row"><span class="row grow"><svg><use href="#globe"/></svg>English <svg><use href="#arrow"/></svg> French</span><span class="muted">Bilingual subtitles for VLC</span></div>
+      <button id="video" class="primary"><svg><use href="#folder"/></svg>Choose a video</button>
+      <div class="row center muted"><span>Drop a movie or episode anywhere</span><span>·</span><button id="manual" class="link">Use .srt files</button></div>
+    </div>
+    <div id="output" hidden>
+      <div class="row"><small id="time" class="grow"></small><button id="flag" class="link" hidden>Next flagged</button><button id="edit" class="link">Review</button></div>
+      <div class="actions">
+        <button id="play" class="primary"><svg><use href="#triangle"/></svg>Open in VLC</button>
+        <button id="save" class="primary">Save .ass</button>
+        <button id="reveal"><svg><use href="#folder"/></svg>Show in folder</button>
+      </div>
+      <div class="row"><small class="grow" id="match"></small><button id="copy" class="link">Save as…</button></div>
+    </div>
+  </section>
+
+  <section id="processing" class="page" hidden>
+    <div class="work">
+      <h2 class="truncate" id="workingFile"></h2>
+      <ol id="stages">
+        <li>Find English and French subtitles</li>
+        <li>Check timing and dialogue</li>
+        <li>Match words and phrases</li>
+        <li>Save bilingual subtitles</li>
+      </ol>
+      <progress id="progress" aria-label="Subtitle generation"></progress>
+      <div class="muted center" id="stage" role="status"></div>
+      <button id="stop" class="link">Cancel</button>
+    </div>
+  </section>
+
+  <section id="sources" class="page" hidden>
+    <div class="row"><h2 class="grow truncate" id="movie"></h2><button class="link" id="back">Back to preview</button></div>
+    <p id="issue" role="status"></p>
+    <div class="actions" id="tracks">
+      <button id="en" aria-pressed="false"><b>English</b><span class="truncate"></span></button>
+      <button id="fr" aria-pressed="false"><b>French</b><span class="truncate"></span></button>
+    </div>
+    <div class="row"><strong id="trackTitle" class="grow"></strong><button class="link" id="remove">Remove track</button></div>
+    <div class="actions">
+      <button id="import">Import .srt</button>
+      <button id="search">Search other releases</button>
+    </div>
+    <div class="row" id="embedded" hidden><select class="grow" id="track" aria-label="Embedded subtitle track"></select><button id="extract">Use embedded</button></div>
+    <button class="primary" id="go">Generate subtitles</button>
+    <div class="row">
+      <button id="retry" class="link">Retry automatic search</button>
+      <button id="account" class="link">OpenSubtitles account</button>
+    </div>
+  </section>
+  <div id="status" role="status" hidden></div>
+</main>
+
+<dialog id="config" aria-labelledby="settingsTitle">
+  <div class="row"><h2 id="settingsTitle" class="grow">Settings</h2><button data-close>Done</button></div>
+  <label for="method">Matching method</label>
+  <select id="method">
+    <option value="model">Local alignment model</option>
+    <option value="dictionary">Dictionary &amp; phrase rules</option>
+    <option value="llm">Language model (LLM)</option>
+  </select>
+  <div id="modelSettings">
+    <label for="minScore">Minimum match score <small>Custom</small></label>
+    <div class="row scores">
+      <button data-score="0.70">Broader · 0.70</button>
+      <button data-score="0.80">Stricter · 0.80</button>
+      <input id="minScore" type="number" value="0.80" min="0" max="1" step="0.01" required>
+    </div>
+  </div>
+  <p class="muted" id="hint"></p>
+  <label for="location">Save subtitles</label>
+  <select id="location"><option value="auto">Beside the video</option><option value="ask">Always ask where to save</option></select>
+  <button id="manage" class="wide">OpenSubtitles account</button>
+  <details id="advanced">
+    <summary>Translation and language models</summary>
+    <p class="muted">With both tracks, local matching needs no provider. Hosted models receive dialogue and may charge per request. Provider keys stay in this window only.</p>
+    <div id="providers"></div>
+  </details>
+</dialog>
+
+<dialog id="online" aria-labelledby="onlineTitle">
+  <div class="row"><h2 id="onlineTitle" class="grow">OpenSubtitles</h2><button data-close>Close</button></div>
+  <p id="accountState" class="muted"></p>
+  <details id="accountFields">
+    <summary>Account and API key</summary>
+    <p class="muted">Saved in Windows Credential Manager. Search sends a title and video identifier. Downloads use your quota.</p>
+    <label for="api">OpenSubtitles API key</label><input id="api" type="password" autocomplete="off">
+    <label for="username">Username</label><input id="username" autocomplete="off">
+    <label for="password">Password</label><input id="password" type="password" autocomplete="off">
+    <div class="actions"><button id="forget">Forget</button><button id="store" class="primary">Save and enable</button></div>
+  </details>
+  <p class="error" role="alert" id="accountError"></p>
+  <form id="lookup">
+    <label for="query">Title or episode</label><input id="query" required>
+    <label for="lang">Language</label>
+    <div class="row"><select class="grow" id="lang"><option value="en">English</option><option value="fr">French</option></select><button id="find" class="primary">Search</button></div>
+    <div id="results" role="status"></div>
+  </form>
+</dialog>
+
+<dialog id="editor" aria-labelledby="reviewTitle">
+  <div class="row"><h2 class="grow" id="reviewTitle">Review cue</h2><button data-close>Cancel</button></div>
+  <label for="editEn">English</label><input id="editEn">
+  <label for="editFr">French</label><input id="editFr">
+  <p class="muted">Pair exact words or phrases in each row. Separate fragments with |, as in ne|pas. Clear a field to remove a match.</p>
+  <div id="pairs"></div><p id="warning" class="error" role="alert"></p>
+  <button id="apply" class="wide primary">Apply changes</button>
+</dialog>
+<dialog id="dropped"><h2>Import subtitles</h2><p id="dropname"></p><div class="actions"><button id="dropEn">English</button><button id="dropFr">French</button><button data-close>Cancel</button></div></dialog>
+<dialog id="confirm">
+  <h2 id="confirmTitle"></h2><p id="question"></p>
+  <form method="dialog" class="actions"><button value="cancel" autofocus>Cancel</button><button value="yes" class="primary" id="accept">Continue</button></form>
+</dialog>
+</body>
+</html>
