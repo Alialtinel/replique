@@ -1,0 +1,146 @@
+\def\id{09}\def\titletext{Contextual embeddings}
+\documentclass[11pt,oneside]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[paperwidth=183mm,paperheight=255mm,top=23mm,bottom=22mm,left=18mm,right=18mm,headheight=23pt,headsep=8pt,footskip=27pt]{geometry}
+\usepackage{amsmath,amssymb,newtxtext,newtxmath}
+\usepackage[scale=.97]{sourcesans}
+\usepackage{microtype,booktabs,array,tabularx,ragged2e,fancyhdr,xcolor}
+\usepackage[most]{tcolorbox}
+\usetikzlibrary{positioning}
+\usepackage{hyperref,bookmark}
+\definecolor{ink}{HTML}{1D283D}
+\definecolor{cool}{HTML}{4C5E78}
+\definecolor{indigo}{HTML}{4741B2}
+\definecolor{ocean}{HTML}{26569E}
+\definecolor{teal}{HTML}{00655B}
+\definecolor{mint}{HTML}{EAF7F1}
+\definecolor{steel}{HTML}{DDE4ED}
+\definecolor{mist}{HTML}{F3F5F9}
+\definecolor{warm}{HTML}{994818}
+\definecolor{ice}{HTML}{F5F9FF}
+\hypersetup{pdftitle={Réplique \id\space / \titletext},pdfauthor={Réplique learning series},colorlinks=true,linkcolor=indigo,urlcolor=ocean,bookmarksopen=true,pdfdisplaydoctitle=true}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\sffamily\small\bfseries\color{indigo}RÉPLIQUE\quad\textcolor{cool}{/}\quad\color{ink}Applied NLP and machine learning}
+\fancyhead[R]{\sffamily\small\bfseries\color{indigo}LESSON \id}
+\fancyfoot[L]{\sffamily\small\color{cool}\titletext}
+\fancyfoot[R]{\sffamily\bfseries\color{indigo}\thepage\enspace\textcolor{cool}{/ 5}}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{steel}\leaders\hrule height .6pt\hfill}}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5.6pt}
+\setlength{\emergencystretch}{1.3em}
+\setlength{\abovedisplayskip}{6pt}\setlength{\belowdisplayskip}{6pt}
+\renewcommand{\arraystretch}{1.2}
+\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
+\newcommand{\lab}[1]{{\sffamily\bfseries\color{indigo}#1}}
+\newcommand{\key}[1]{{\sffamily\bfseries\color{ink}#1}}
+\newcommand{\cd}[1]{{\small\ttfamily #1}}
+\newcommand{\lk}{\ensuremath{\leftrightarrow}}
+\newcommand{\go}[3]{\ifnum#1=#2{\color{indigo}\bfseries #3}\else\hyperlink{sec#2}{\textcolor{cool}{#3}}\fi}
+\newcommand{\pg}[3]{\ifnum#1>1\clearpage\fi\hypertarget{sec#1}{}\pdfbookmark[1]{#3}{mark#1}
+{\sffamily\fontsize{9.3}{12}\selectfont\go{#1}{1}{01\enspace Question}\hfill\go{#1}{2}{02\enspace Method}\hfill\go{#1}{3}{03\enspace Réplique}\hfill\go{#1}{4}{04\enspace Practice}\hfill\go{#1}{5}{05\enspace Solutions}\par}
+\vspace{9pt}{\sffamily\small\bfseries\color{teal}\MakeUppercase{#2}\par}\vspace{-2pt}
+{\sffamily\bfseries\fontsize{24}{26}\selectfont\color{ink}#3\par}\vspace{3pt}}
+\newcommand{\sub}[1]{\par\vspace{3pt}{\sffamily\bfseries\large\color{ink}#1\par}\nobreak\vspace{-2pt}}
+\newcommand{\foot}[1]{\par\vfill{\sffamily\color{cool}\fontsize{9.6}{11.5}\selectfont \textbf{Source}\quad #1\par}}
+\tcbset{lesson/.style={enhanced,sharp corners,boxrule=.6pt,left=3mm,right=3mm,top=2.3mm,bottom=2.3mm,before skip=7pt,after skip=7pt,coltext=ink}}
+\newtcolorbox{concept}{lesson,colback=ice,colframe=ocean!70}
+\newtcolorbox{worked}{lesson,colback=mist,colframe=mist}
+\newtcolorbox{practice}{lesson,colback=mint,colframe=mint,borderline west={2pt}{0pt}{teal}}
+\newcommand{\q}[3]{\begin{practice}\hypertarget{q#1}{}\key{#1\quad #2}\hfill\hyperlink{r#1}{\sffamily\small Check answer}\par #3\end{practice}}
+\newcommand{\ans}[2]{\par\hypertarget{r#1}{}\key{#1\quad #2}\hfill\hyperlink{q#1}{\sffamily\small Back to task}\par\nobreak}
+\newcommand{\nb}[1]{\begin{worked}\lab{Notebook \id}\enspace #1\end{worked}}
+\newcommand{\checkpoint}[1]{\begin{concept}\key{Checkpoint}\enspace #1\end{concept}}
+\newcommand{\twolines}[2]{\begin{worked}\key{EN}\quad #1\par\key{FR}\quad #2\end{worked}}
+\newcommand{\tbl}[2]{{\par\centering\sffamily\small\begin{tabularx}{\linewidth}{@{}#1@{}}\toprule #2\\\bottomrule\end{tabularx}\par}}
+\newcommand{\tagline}[1]{\par{\sffamily\color{cool}\small #1\par}}
+\newcommand{\barrow}[4]{\noindent\hbox to 102pt{\sffamily\small #1\hfil}\textcolor{#4}{\rule{#2pt}{7pt}}\hspace{6pt}{\sffamily\bfseries\small #3}\par}
+\begin{document}
+\color{ink}\raggedbottom\linespread{1.07}\selectfont
+\pg{1}{One spelling, several meanings}{What does “get” represent?}
+Cover the French column. In which line does \emph{get} mean understand? In which does it suggest buying something? Is an isolated English word always the right unit to color?
+\tbl{YY}{\textbf{English}&\textbf{One possible translation}\\\midrule
+Get out!&Sors !\\
+I get it.&Je comprends.\\
+Get ready.&Prépare-toi.\\
+Get some milk.&Achète du lait.}
+A dictionary can list several translations. Choosing among them requires context. An \key{embedding} represents an item by a vector of numbers. A static lookup gives the same row for every occurrence of \emph{get}. A contextual encoder computes a new vector for each position using the surrounding tokens.
+\sub{Start with a two-dimensional example}
+Imagine an encoder outputs $u=(3,4)$ and $v=(4,3)$. These toy coordinates let us do by hand what the notebook will do with 768 numbers.
+\begin{worked}
+\lab{1\quad Dot product}\quad Multiply corresponding coordinates and add.
+\[u^\top v=3(4)+4(3)=24.\]
+\lab{2\quad Length}\quad Square each coordinate, sum, take the square root.
+\[\|u\|=\sqrt{3^2+4^2}=5,\qquad \|v\|=5.\]
+\lab{3\quad Cosine similarity}\quad Divide out both lengths.
+\[\cos(u,v)=\frac{u^\top v}{\|u\|\|v\|}=\frac{24}{25}=0.96.\]
+\end{worked}
+Doubling $v$ doubles the dot product and doubles its length. The cosine stays 0.96. For nonzero vectors it ranges from $-1$ to $1$, with zero for perpendicular directions. A score of 0.96 describes geometry. It gives no direct percentage chance of a correct translation.
+\foot{Original examples. The coordinates on this page are illustrative. See \href{https://aclanthology.org/N19-1423/}{Devlin et al. on contextual encoders}.}
+
+\pg{2}{From text to comparable vectors}{Follow one word through the model}
+\sub{1\quad Keep word positions when text splits}
+We supply lowercased words with punctuation removed. English and French are encoded as separate sequences. A WordPiece tokenizer may split a rare word into familiar pieces. Here is the actual row for \emph{Je comprends}.
+\tbl{lrrrrrrr}{\textbf{Piece}&[CLS]&je&comprend&\#\#s&[SEP]&[PAD]&[PAD]\\\midrule
+Word index&--&0&1&1&--&--&--\\
+Mask&1&1&1&1&1&0&0}
+The boundary markers participate in the encoder but have no vocabulary label. Padding makes the batch rectangular. Its mask is zero. Keep the two positions with index 1 for \emph{comprends}.
+\sub{2\quad Let the context enter}
+Start with learned token and position information. In each attention head, a query $q_i$ describes what position $i$ looks for. Each visible position offers a key $k_j$ for comparison and a value $v_j$ for the information it contributes.
+\begin{concept}
+\[
+ a_{ij}=\frac{\exp(q_i^\top k_j/\sqrt d)}{\sum_{\ell\ \mathrm{visible}}\exp(q_i^\top k_\ell/\sqrt d)},
+ \qquad h'_i=\sum_{j\ \mathrm{visible}}a_{ij}v_j .
+\]
+Here $d$ is the key dimension. The weights sum to one over visible positions. The head mixes information from the entire line. Multiple heads, residual connections and feed-forward layers refine each position.
+\end{concept}
+The encoder sees \emph{ready} in one line and \emph{milk} in another. Its internal attention operates within each line. We compute English--French similarities afterwards.
+\sub{3\quad Pool and normalize}
+Average the final vectors for \emph{comprend} and \emph{\#\#s}, then divide by the length of that average. Repeat for each word. Stacking the resulting unit rows in matrices $U$ and $V$ gives every word comparison at once as $S=UV^\top$. Pooling a whole line instead yields a sentence comparison and loses the locations we need for colors.
+\foot{Actual segmentation from the \href{https://huggingface.co/cstr/awesome-align-onnx-int8}{quantized AWESOME-align export}. The lab uses mean pooling.}
+
+\pg{3}{Measured example}{When the nearest word is wrong}
+The lab uses multilingual BERT adapted for word alignment. Masked language modeling teaches the model to predict hidden tokens from surrounding words. In alignment training, parallel sentences provide further evidence about which positions correspond. The authors explore extracting likely links and using them as supervision. We use a pretrained quantized ONNX export on CPU, without fitting it to our examples.
+\sub{What changed for “get”?}
+Each row compares a different occurrence of \emph{get} against four French verbs, each encoded in its own line. The four French lines are shown on page 1. All entries are cosines measured from the bundled vectors.
+\tbl{Yrrrr}{\textbf{Context}&\textbf{sors}&\textbf{comprends}&\textbf{prépare}&\textbf{achète}\\\midrule
+get out&\textbf{0.723}&0.669&0.715&0.695\\
+i get it&0.599&0.606&\textbf{0.647}&0.611\\
+get ready&0.691&0.624&\textbf{0.727}&0.662\\
+get some milk&0.644&0.637&0.715&\textbf{0.718}}
+The four representations do differ. Yet the row for \emph{I get it} prefers \emph{prépare}. The milk row barely separates the two leading verbs. This is a deliberately difficult retrieval exercise across lines. In a paired cue the available choices are usually much narrower.
+\begin{worked}
+\lab{An error even within one paired cue}\par
+For \emph{I do not know} and \emph{Je ne sais pas}, the word \emph{know} scores 0.695 with \emph{pas} and 0.606 with \emph{sais}. The closest choice steals part of the negation. A grammatical reading needs \emph{know} \lk\ \emph{sais} and \emph{not} \lk\ \emph{ne \ldots\ pas}.
+\end{worked}
+\sub{Where this could help Réplique}
+For each proposed group, add similarity and the gap to a competing match as features beside existing dictionary and position evidence. Retrain a copy of the tree model on development films. Compare with the original on unseen films using the same proposals and selector. Measure exact matches and full latency. New features alone cannot recover a missing proposal.
+\foot{\href{https://aclanthology.org/2021.eacl-main.181/}{Dou and Neubig, 2021}. Cosine with mean pooling is our teaching probe, distinct from their extraction procedure.}
+
+\pg{4}{Try it before opening the solutions}{Read the evidence yourself}
+\q{A}{Remove the effect of length}{Start with $u=(3,4)$. Calculate the dot product and cosine with $v=(8,6)$, then with $w=(-4,3)$. What would happen if the average vector of a word were exactly zero?}
+\q{B}{Build a word vector}{Imagine the final vectors for \emph{comprend} and \emph{\#\#s} are $(2,0)$ and $(0,4)$. Compute the mean and normalize it. Compare it with the unit vector $(0,1)$. Why would taking the first piece alone produce a different result? Use these toy numbers only for this question.}
+\begin{worked}
+\lab{Measured values for C}\par
+The English subject \emph{I} in \emph{I miss you} has cosine 0.657 with \emph{Tu}, 0.604 with \emph{me} and 0.565 with \emph{manques} in \emph{Tu me manques}. The row for \emph{you} gives 0.594, 0.568 and 0.664 in that order.
+\end{worked}
+\q{C}{Challenge the nearest neighbor}{Which translations would a row maximum give for \emph{I} and \emph{you}? Who is doing the missing? Which groups would you show for a detailed reading? Would increasing a minimum similarity threshold repair both links?}
+\nb{Predict the scores' ordering before running the comparisons. Look up the word indices and mask for \emph{sors}. Compute the margin between the two strongest candidates for \emph{get some milk}. Then test one way to detect ambiguity.}
+\sub{A question for your experiment log}
+What evidence would distinguish a failure of the word representation from a failure of the selection rule? Keep the sentence pair, candidate set and scoring model visible when describing your test.
+\foot{Exercises A and B use invented coordinates. Exercise C uses the saved encoder states in the lab.}
+
+\pg{5}{Worked solutions}{Interpret the numbers cautiously}
+\ans{A}{Length and direction}
+$u^\top v=3(8)+4(6)=48$. The lengths are 5 and 10. The cosine is $48/50=0.96$. For $w$, $3(-4)+4(3)=0$, so the cosine is zero. A zero vector has no direction. The denominator would vanish. Mark its similarity unavailable and inspect the mask or pooling step.
+\ans{B}{Keep both pieces}
+The mean is $(1,2)$ and its length is $\sqrt{5}$. The normalized vector is $(1/\sqrt{5},2/\sqrt{5})$. Its dot product with $(0,1)$ is $2/\sqrt{5}\approx0.894$. Keeping just the first piece would give $(1,0)$ after normalization and a cosine of zero. Pooling is a modeling choice worth testing.
+\ans{C}{Keep track of the people}
+The row maxima pick \emph{I} \lk\ \emph{Tu} and \emph{you} \lk\ \emph{manques}. English makes the person feeling the absence the subject. French makes the absent person the subject. The person feeling the absence is expressed by \emph{me}. A useful role-based reading is \emph{I} \lk\ \emph{me}, \emph{miss} \lk\ \emph{manques}, \emph{you} \lk\ \emph{Tu}.
+
+Raising a threshold can suppress an incorrect top match but cannot reverse that ranking. A richer model could score the construction or its roles. A global optimizer can prevent two colors on one word, yet the best feasible combination may still be linguistically wrong.
+\begin{worked}
+\lab{Resource check}\quad The Apache-2.0 ONNX export weighs 142.8 MiB. One CPU run using four threads took 0.455 s to initialize and 0.035 s to tokenize and encode twelve short lines. Quantization stores selected values at lower precision. The saved output tensor uses 258,048 bytes before compression. Movie runtime needs its own measurement.
+\end{worked}
+\checkpoint{Which part of the pipeline would you change if the correct phrase never appears among the candidates? Which part would you test if it appears but loses?}
+\foot{\href{https://huggingface.co/cstr/awesome-align-onnx-int8/tree/e803a2f501474044099b539160aaca461976ecd0}{Pinned model files}. The companion script verifies both input files before optional regeneration.}
+\end{document}
