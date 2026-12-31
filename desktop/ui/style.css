@@ -114,6 +114,10 @@ dialog .actions,dialog p,details,dialog .wide { margin-top:14px }
 p { overflow-wrap:anywhere }
 dialog .error { user-select:text }
 dialog .wide { width:100% }
+#exportDialog { width:min(390px,94%) }
+#srtOption { cursor:pointer; font-weight:500; gap:8px }
+#srtColors { margin:0; width:16px; height:16px }
+#exportHint { margin-top:9px }
 #online { padding:16px 20px }
 #online p,#online details,#online label { margin-top:8px }
 #online summary { padding:0 }

@@ -19,6 +19,7 @@ let video = '', duration = null, tracks = [], selected = 'en'
 let sources = { en: [], fr: [] }, names = { en: '', fr: '' }
 let origins = {}, rejected = [], resultCheck = null
 let rows = [], dest = '', index = 0, savedSettings = ''
+let savedFormat = 'ass'
 let busy = false, stopping = false, editing = false
 let completed = [], signature = '', revision = 0
 
@@ -125,7 +126,9 @@ function preview(i) {
   const total = rows.length || samples.length
   index = (i + total) % total
   const r = rows[index], chunks = r ? r.chunks : samples[index]
-  $('badge').textContent = r ? 'Subtitle preview · '+(index+1)+' / '+total : 'Sample subtitles'
+  const plainCopy = dest && (savedFormat === 'srt' || savedFormat === 'vtt')
+  const heading = plainCopy ? 'Match preview' : 'Subtitle preview'
+  $('badge').textContent = r ? heading+' · '+(index+1)+' / '+total : 'Sample subtitles'
   $('seek').max = total-1
   $('seek').value = index
   $('lines').replaceChildren()
@@ -155,6 +158,9 @@ function preview(i) {
     : r.missing ? 'French is missing on this line.'
     : gaps ? gaps+' lines without French'
     : r.flagged ? 'Review this line · No confirmed matches'
+    : dest && savedFormat === 'srt' ? 'Saved · Plain SRT'
+    : dest && savedFormat === 'vtt' ? 'Saved · Plain WebVTT'
+    : dest && savedFormat === 'srt-color' ? 'Saved · SRT with color tags'
     : dest ? 'Saved · '+(r.count || 0)+' color '+(r.count === 1 ? 'group' : 'groups')+' on this line' : 'Save a copy to keep your changes.'
 }
 $('lines').addEventListener('pointerover', e => {
@@ -465,7 +471,8 @@ async function generate() {
     }
     checkStop()
     $('stop').disabled = true
-    stage(3,'Writing the .ass file…')
+    const autoSave = video && val('location') === 'auto'
+    stage(3,autoSave ? 'Writing the .ass file…' : 'Preparing the preview…')
     rows = completed
     // Keep diagnostics tied to this preview even if replacement fails or is canceled.
     resultCheck = {stats:validation, info:describeTracks(true), skipped:rejected}
@@ -475,13 +482,18 @@ async function generate() {
     savedSettings = JSON.stringify(settings)
     index = 0
     editing = true
+    savedFormat = video ? 'ass' : 'srt'
+    if (!autoSave) {
+      showPreview()
+      saveAs()
+      return
+    }
     try {
-      const path = val('location') === 'auto' ? video : ''
-      dest = await call('export',{rows,path}) || ''
+      dest = await call('export',{rows,path:video,format:'ass'}) || ''
       showPreview()
     } catch (e) {
       showPreview()
-      message(e.message+' Use Save .ass to choose another location.')
+      message(e.message+' Use Save as… to choose another location.')
     }
   } catch (e) {
     showSources(dual ? selected : missing(),e.message)
@@ -489,10 +501,52 @@ async function generate() {
 }
 on('go',generate)
 
-async function saveAs() {
-  const path = await call('export',{rows})
-  if (path) { dest = path; showPreview() }
+function updateExport() {
+  const format = val('exportFormat')
+  $('srtOption').hidden = format !== 'srt'
+  $('exportHint').textContent = {
+    srt: $('srtColors').checked
+      ? 'Color support depends on your player. Some players show the font tags as text.'
+      : 'Plain text works with most players. Only add colors if your player supports font tags.',
+    ass: 'VLC shows the matching colors. Other players may ignore the styling.',
+    vtt: 'Plain text for web players that accept .vtt files. Colors stay in the preview.'
+  }[format]
+  $('exportConfirm').textContent = 'Save .'+format+'…'
+  $('exportError').textContent = ''
 }
+$('exportFormat').onchange = $('srtColors').onchange = updateExport
+function saveAs() {
+  message()
+  $('srtColors').checked = savedFormat === 'srt-color'
+  $('exportFormat').value = $('srtColors').checked ? 'srt' : savedFormat
+  updateExport()
+  $('exportDialog').showModal()
+}
+on('exportConfirm', async () => {
+  const dialog = $('exportDialog')
+  const selected = val('exportFormat')
+  const format = selected === 'srt' && $('srtColors').checked ? 'srt-color' : selected
+  $('exportError').textContent = ''
+  // The Windows picker owns cancellation until it returns.
+  dialog.oncancel = e => e.preventDefault()
+  const controls = dialog.querySelectorAll('button, input, select')
+  for (const control of controls) control.disabled = true
+  try {
+    const path = await call('export',{rows,format})
+    dialog.close()
+    if (path) {
+      savedFormat = format
+      dest = path
+      showPreview()
+    }
+  } catch (e) {
+    $('exportError').textContent = e.message
+  } finally {
+    dialog.oncancel = null
+    for (const control of controls) control.disabled = false
+    if (dialog.open) $('exportConfirm').focus()
+  }
+})
 on('save',saveAs)
 on('copy',saveAs)
 on('play',async () => { message(); await call('play',{path:video,sub:dest}) })

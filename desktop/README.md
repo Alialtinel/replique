@@ -116,3 +116,14 @@ Optional components are discovered relative to the executable. The local install
 
 Réplique's own source is MIT licensed. The UI is embedded from ui/index.html. src/subs.rs handles timing, alignment validation and export. src/pipeline.rs controls each translation and alignment step and validates results. src/provider.rs contains model and discovery adapters. src/local.rs manages the optional engine. src/main.rs provides Windows dialogs, media commands and the Tauri command bridge.
 
+## Save a copy for a streaming player
+
+Generate subtitles without a video to choose a file format, or select **Save as…** on any generated preview. You can cancel, review a cue and save another copy without repeating translation or matching. Use a fresh filename for each copy. Existing files are protected.
+
+- **SRT** defaults to plain text. Select **Include matching colors** only if your player supports SRT font tags. Other players may ignore the colors or display the tags as text.
+- **ASS** preserves matching colors and layout in VLC. Local videos still save an ASS file beside the video by default.
+- **WebVTT** provides plain text for web players that accept .vtt files.
+
+All formats use the current reviewed dialogue, French above English. SRT and WebVTT keep millisecond timestamps. ASS rounds to centiseconds. The preview keeps showing matches even when the saved copy is plain.
+
+Use **Show in folder** to find the most recent copy, then import it in a player that supports external subtitles. Réplique does not upload the file or control the streaming service. With a local video, **Open in VLC** uses the most recently saved copy.

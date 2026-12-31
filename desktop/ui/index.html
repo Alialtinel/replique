@@ -56,10 +56,10 @@
       <div class="row"><small id="time" class="grow"></small><button id="flag" class="link" hidden>Next flagged</button><button id="edit" class="link">Review</button></div>
       <div class="actions">
         <button id="play" class="primary"><svg><use href="#triangle"/></svg>Open in VLC</button>
-        <button id="save" class="primary">Save .ass</button>
+        <button id="save" class="primary" aria-haspopup="dialog">Save as…</button>
         <button id="reveal"><svg><use href="#folder"/></svg>Show in folder</button>
       </div>
-      <div class="row"><small class="grow" id="match"></small><button class="link" id="quality" aria-haspopup="dialog">Track check</button><button id="copy" class="link">Save as…</button></div>
+      <div class="row"><small class="grow" id="match"></small><button class="link" id="quality" aria-haspopup="dialog">Track check</button><button id="copy" class="link" aria-haspopup="dialog">Save as…</button></div>
     </div>
   </section>
 
@@ -70,7 +70,7 @@
         <li>Find English and French subtitles</li>
         <li>Check timing and dialogue</li>
         <li>Match words and phrases</li>
-        <li>Save bilingual subtitles</li>
+        <li>Prepare bilingual subtitles</li>
       </ol>
       <progress id="progress" aria-label="Subtitle generation"></progress>
       <div class="muted center" id="stage" role="status"></div>
@@ -99,6 +99,23 @@
   </section>
   <div id="status" role="status" hidden></div>
 </main>
+
+<dialog id="exportDialog" aria-labelledby="exportTitle">
+  <h2 id="exportTitle">Save bilingual subtitles</h2>
+  <label for="exportFormat">File format</label>
+  <select id="exportFormat" aria-describedby="exportHint" autofocus>
+    <option value="srt">SRT · Most players</option>
+    <option value="ass">ASS · Matching colors in VLC</option>
+    <option value="vtt">WebVTT · Web players</option>
+  </select>
+  <label class="row" id="srtOption"><input type="checkbox" id="srtColors" aria-describedby="exportHint">Include matching colors</label>
+  <p id="exportHint" class="muted" aria-live="polite"></p>
+  <p id="exportError" class="error" role="alert"></p>
+  <div class="actions">
+    <button data-close>Cancel</button>
+    <button id="exportConfirm" class="primary">Save .srt…</button>
+  </div>
+</dialog>
 
 <dialog id="trackCheck" aria-labelledby="qualityTitle">
   <div class="row"><h2 id="qualityTitle" class="grow">Track check</h2><button data-close>Done</button></div>
