@@ -128,6 +128,10 @@ dialog .wide { width:100% }
 #titleFooter { justify-content:space-between; margin-inline:-5px }
 #episodeForm { padding:12px; background:var(--wash); border-radius:10px; margin-block:10px; overflow-wrap:anywhere }
 #episodeForm input { margin-top:4px }
+#exportDialog { width:min(390px,94%) }
+#srtOption { cursor:pointer; font-weight:500; gap:8px }
+#srtColors { margin:0; width:16px; height:16px }
+#exportHint { margin-top:9px }
 #online { padding:16px 20px }
 #online p,#online details,#online label { margin-top:8px }
 #online summary { padding:0 }

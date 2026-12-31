@@ -11,9 +11,9 @@ mod subs;
 mod upgrade;
 mod validate;
 mod vault;
+use output::Format;
 use serde_json::{json, Value as V};
 use std::{
-    io::Write,
     os::windows::process::CommandExt,
     path::{Path, PathBuf},
     process::Command,
@@ -45,17 +45,18 @@ fn cmd(name: &str) -> Command {
     c.creation_flags(0x08000000);
     c
 }
-fn pick(owner: isize, kind: &str) -> String {
+fn pick(owner: isize, kind: &str, save: Option<Format>) -> String {
     let mut file = [0u16; 32768];
-    let save = kind == "save";
-    let filter: Vec<u16> = match kind {
-        "video" => "Video\0*.mp4;*.mkv;*.avi;*.mov;*.webm;*.m4v;*.ts\0All files\0*.*\0\0",
-        "save" => "ASS subtitles\0*.ass\0\0",
+    let filter: Vec<u16> = match save {
+        Some(Format::Ass) => "ASS subtitles\0*.ass\0\0",
+        Some(Format::WebVtt) => "WebVTT subtitles\0*.vtt\0\0",
+        None if kind == "video" => {
+            "Video\0*.mp4;*.mkv;*.avi;*.mov;*.webm;*.m4v;*.ts\0All files\0*.*\0\0"
+        }
         _ => "SubRip subtitles\0*.srt\0\0",
     }
     .encode_utf16()
     .collect();
-    let ext: Vec<_> = "ass\0".encode_utf16().collect();
     unsafe {
         let mut p: OPENFILENAMEW = std::mem::zeroed();
         p.lStructSize = std::mem::size_of::<OPENFILENAMEW>() as _;
@@ -64,9 +65,11 @@ fn pick(owner: isize, kind: &str) -> String {
         p.nMaxFile = file.len() as _;
         p.lpstrFilter = filter.as_ptr();
         p.Flags = OFN_EXPLORER | OFN_NOCHANGEDIR | OFN_PATHMUSTEXIST;
-        let ok = if save {
+        let ok = if let Some(format) = save {
+            let suffix = format.extension();
+            let ext: Vec<_> = format!("{suffix}\0").encode_utf16().collect();
             p.lpstrDefExt = ext.as_ptr();
-            for (i, c) in "Replique.en-fr.ass".encode_utf16().enumerate() {
+            for (i, c) in format!("Replique.en-fr.{suffix}").encode_utf16().enumerate() {
                 file[i] = c
             }
             GetSaveFileNameW(&mut p)
@@ -125,7 +128,7 @@ fn api(owner: isize, route: &str, v: V) -> Result<V> {
     let path = v["path"].as_str().unwrap_or("");
     let arr = |k: &str| v[k].as_array().map(Vec::as_slice).unwrap_or(&[]);
     match route {
-        "/pick" => Ok(json!(pick(owner, v["kind"].as_str().unwrap_or("")))),
+        "/pick" => Ok(json!(pick(owner, v["kind"].as_str().unwrap_or(""), None))),
         "/srt" => {
             if !path.to_lowercase().ends_with(".srt") {
                 return Err("Select an SRT file.".into());
@@ -168,25 +171,24 @@ fn api(owner: isize, route: &str, v: V) -> Result<V> {
             provider::opensubs(&a)
         }
         "/export" => {
-            let data = subs::ass(arr("rows"))?;
+            let format = Format::parse(&v["format"])?;
+            if !path.is_empty() && format != Format::Ass {
+                return Err("Only ASS can be saved automatically beside the video.".into());
+            }
+            let data = format.render(arr("rows"))?;
             if !path.is_empty() {
                 return output::beside_video(Path::new(path), &data).map(|file| json!(file));
             }
-            let dest = pick(owner, "save");
+            let dest = pick(owner, "", Some(format));
             if dest.is_empty() {
                 return Ok(V::Null);
             }
-            if !dest.to_lowercase().ends_with(".ass") {
-                return Err("Use the .ass extension.".into());
-            }
-            let mut f = std::fs::File::create_new(&dest)
-                .map_err(|e| format!("Choose a new file name. {e}"))?;
-            f.write_all(data.as_bytes()).map_err(|e| e.to_string())?;
+            format.save_copy(Path::new(&dest), &data)?;
             Ok(json!(dest))
         }
         "/reveal" => {
             let file = Path::new(path);
-            if !file.is_absolute() || !file.is_file() || !path.to_lowercase().ends_with(".ass") {
+            if !output::saved_subtitle(file) {
                 return Err("The subtitle file is missing. Save a copy first.".into());
             }
             Command::new(PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("explorer.exe"))
@@ -200,7 +202,7 @@ fn api(owner: isize, route: &str, v: V) -> Result<V> {
             if !Path::new(path).is_file()
                 || !v["sub"]
                     .as_str()
-                    .is_some_and(|s| s.to_lowercase().ends_with(".ass") && Path::new(s).is_file())
+                    .is_some_and(|s| output::saved_subtitle(Path::new(s)))
             {
                 return Err("Select a video and export subtitles first.".into());
             }
@@ -210,7 +212,7 @@ fn api(owner: isize, route: &str, v: V) -> Result<V> {
                 .arg(path)
                 .spawn()
                 .map_err(|_| {
-                    "VLC was not found. Open the saved ASS through VLC’s Subtitle menu."
+                    "VLC was not found. Open the saved file through VLC’s Subtitle menu."
                 })?;
             Ok(V::Null)
         }
