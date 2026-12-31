@@ -97,7 +97,8 @@ fn unpack(mut out: Vec<u8>) -> Result<(u16, String, Vec<u8>)> {
     Ok((status, redirect, out))
 }
 const SEARCH: &str = "https://api.opensubtitles.com/api/v1/subtitles?";
-fn query(title: &str) -> Result<String> {
+const FEATURES: &str = "https://api.opensubtitles.com/api/v1/features?";
+pub fn query(title: &str) -> Result<String> {
     let title = title
         .split_whitespace()
         .collect::<Vec<_>>()
@@ -135,20 +136,42 @@ fn os_request(url: &str, headers: Vec<String>, body: Option<V>) -> Result<Vec<u8
             };
             return Ok(format!("1\n00:00:01,000 --> 00:00:02,000\n{line}\n").into_bytes());
         }
-        assert!(headers
-            .iter()
-            .any(|h| h == "Authorization: Bearer fixture-token"));
+        assert!(
+            url.starts_with(FEATURES)
+                || headers
+                    .iter()
+                    .any(|h| h == "Authorization: Bearer fixture-token")
+        );
         if url.ends_with("/download") {
             let id = body.unwrap()["file_id"].as_u64().unwrap();
             return Ok(json!({"link":format!("https://fixture.invalid/{id}")})
                 .to_string()
                 .into_bytes());
         }
-        assert!(
-            url.starts_with(SEARCH)
-                && url.contains("query=example+film")
-                && url.contains("moviehash=")
-        );
+        if url.starts_with(FEATURES) {
+            assert_eq!(url, format!("{FEATURES}imdb_id=12345"));
+            return Ok(
+                json!({"data":[{"id":"7","attributes":{"feature_type":"Movie",
+                "title":"Example Film","year":"2019","imdb_id":12345,
+                "img_url":"https://s9.osdb.link/features/1/2/3/123.jpg"}}]})
+                .to_string()
+                .into_bytes(),
+            );
+        }
+        assert!(url.starts_with(SEARCH));
+        if url.contains("imdb_id=12345") {
+            assert!(!url.contains("query="));
+            let (lang, id) = if url.contains("languages=en") {
+                ("en", 1)
+            } else {
+                ("fr", 2)
+            };
+            return Ok(json!({"data":[{"attributes":{"language":lang,"feature_details":{"title":"Other","feature_id":8,"imdb_id":778},
+                "files":[{"file_id":3,"file_name":"Wrong release"}]}},
+                {"attributes":{"language":lang,"feature_details":{"title":"Localized","feature_id":7,"imdb_id":12345},
+                "files":[{"file_id":id,"file_name":"Good"}]}}]}).to_string().into_bytes());
+        }
+        assert!(url.contains("query=example+film") && url.contains("moviehash="));
         let (lang, id) = if url.contains("languages=en") {
             ("en", 1)
         } else {
@@ -157,13 +180,16 @@ fn os_request(url: &str, headers: Vec<String>, body: Option<V>) -> Result<Vec<u8
         return Ok(json!({"data":[{"attributes":{"language":"fr","moviehash_match":true,"files":[{"file_id":3,"file_name":"Broken"}]}},{"attributes":{"language":lang,"feature_details":{"title":"Example Film"},"files":[{"file_id":id,"file_name":"Fixture"}]}}]}).to_string().into_bytes());
     }
 
-    let search = url.starts_with(SEARCH) && body.is_none();
+    let endpoint = [SEARCH, FEATURES]
+        .into_iter()
+        .find(|base| url.starts_with(base) && body.is_none());
+    let search = endpoint.is_some();
     let bare = headers.is_empty() && body.is_none();
     let mut current = url.to_owned();
     for _ in 0..5 {
         let (code, next, bytes) = request(&current, &headers, body.as_ref())?;
         match code {
- 301|302|303|307|308 if (search&&next.starts_with(SEARCH))||(bare&&next.starts_with("https://"))=>{current=next;continue}
+ 301|302|303|307|308 if endpoint.is_some_and(|base|next.starts_with(base))||(bare&&next.starts_with("https://"))=>{current=next;continue}
  200..=299=>{
  let bytes=bytes.strip_prefix(&[239,187,191]).unwrap_or(&bytes);
  if bytes.iter().copied().find(|b|!b.is_ascii_whitespace()).is_none_or(|b|b==b'<'){
@@ -235,7 +261,12 @@ pub fn login(v: &mut V) -> Result<()> {
     }
     Ok(())
 }
-pub fn opensubs(v: &V) -> Result<V> {
+pub fn features(v: &V, params: &str) -> Result<V> {
+    let headers = api_headers(v)?;
+    let result = os_json(os_request(&format!("{FEATURES}{params}"), headers, None)?)?;
+    Ok(result["data"].clone())
+}
+fn api_headers(v: &V) -> Result<Vec<String>> {
     let key = v["api"]
         .as_str()
         .map(str::trim)
@@ -246,10 +277,14 @@ pub fn opensubs(v: &V) -> Result<V> {
         CLIENT.into(),
         "Accept: application/json".into(),
     ];
-    let base = "https://api.opensubtitles.com/api/v1";
     if let Some(token) = v["token"].as_str() {
         headers.push(format!("Authorization: Bearer {token}"))
     }
+    Ok(headers)
+}
+pub fn opensubs(v: &V) -> Result<V> {
+    let base = "https://api.opensubtitles.com/api/v1";
+    let headers = api_headers(v)?;
     if let Some(id) = v["file"].as_u64() {
         let data = os_json(os_request(
             &format!("{base}/download"),
@@ -262,14 +297,21 @@ pub fn opensubs(v: &V) -> Result<V> {
             .ok_or("Missing HTTPS download link.")?;
         return parse(&os_request(link, vec![], None)?);
     }
-    let q = query(v["query"].as_str().unwrap_or(""))?;
     let lang = if v["lang"] == "fr" { "fr" } else { "en" };
-    let mut params = v["params"].as_str().unwrap_or("").to_string();
+    let mut params = if v["choice"].is_object() {
+        crate::identify::params(&crate::identify::choice(&v["choice"])?)
+    } else {
+        format!(
+            "query={}{}",
+            query(v["query"].as_str().unwrap_or(""))?,
+            v["params"].as_str().unwrap_or("")
+        )
+    };
     if let Some(h) = v["hash"].as_str() {
         params += &format!("&moviehash={h}&moviehash_match=include")
     }
     let data = os_json(os_request(
-        &format!("{base}/subtitles?languages={lang}&query={q}{params}"),
+        &format!("{base}/subtitles?languages={lang}&{params}"),
         headers,
         None,
     )?)?;

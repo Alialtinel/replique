@@ -2,7 +2,7 @@
 
 *Learn languages through cinema.*
 
-Réplique creates bilingual subtitles for VLC. Colors connect words and expressions that mean the same thing, even when they change position across languages. Uncertain matches stay white. The original video stays untouched.
+Réplique creates bilingual subtitles for VLC and streaming players that accept external subtitle files. Colors in the preview connect words and expressions that mean the same thing, even when they change position across languages. Uncertain matches stay white. The original video stays untouched.
 
 ![Réplique showing the word order in “Tu me manques” and “I miss you”](docs/preview.png)
 
@@ -16,7 +16,9 @@ The desktop app uses Rust, Tauri 2 and WebView2. Build from source with stable R
 cargo run --release --locked --manifest-path desktop/Cargo.toml
 ```
 
-Choose **Use .srt files**, load the two tracks in [desktop/examples](desktop/examples), then select **Generate subtitles**. Open the saved ASS file in VLC with your video. This path works offline without an account. See the [desktop guide](desktop/README.md) for embedded tracks, OpenSubtitles and optional translation providers.
+Choose **Import .srt files**, load the two tracks in [desktop/examples](desktop/examples), then select **Generate subtitles**. This path works offline without an account.
+
+Choose **Without a video** to find both tracks by title, IMDb link or TMDB link using OpenSubtitles. Save the result and import it in your player. Timing may differ between streaming editions. See the [desktop guide](desktop/README.md) for video identification, file formats and optional translation providers.
 
 To try the same local alignment from the command line, run this from the repository root.
 

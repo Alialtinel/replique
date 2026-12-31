@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="app.js"></script>
   <script defer src="settings.js"></script>
+  <script defer src="titles.js"></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -27,7 +28,7 @@
       <h1>Réplique</h1>
       <p>Learn languages through cinema.</p>
     </div>
-    <button id="reset" class="link" hidden><svg><use href="#plus"/></svg>New video</button>
+    <button id="reset" class="link" hidden><svg><use href="#plus"/></svg>Start over</button>
     <button id="settings" class="icon" aria-label="Settings" title="Settings"><svg><use href="#gear"/></svg></button>
   </header>
 
@@ -48,9 +49,12 @@
       <input type="range" min="0" max="0" value="0" id="seek" aria-label="Preview cue" hidden>
     </div>
     <div id="home">
-      <div class="row"><span class="row grow"><svg><use href="#globe"/></svg>English <svg><use href="#arrow"/></svg> French</span><span class="muted">Bilingual subtitles for VLC</span></div>
-      <button id="video" class="primary"><svg><use href="#folder"/></svg>Choose a video</button>
-      <div class="row center muted"><span>Drop a movie or episode anywhere</span><span>·</span><button id="manual" class="link">Use .srt files</button></div>
+      <div class="row"><span class="row grow"><svg><use href="#globe"/></svg>English <svg><use href="#arrow"/></svg> French</span><span class="muted">For VLC and streaming players</span></div>
+      <div class="actions">
+        <button id="video" class="primary"><svg><use href="#folder"/></svg>Choose a video</button>
+        <button id="stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Without a video</button>
+      </div>
+      <div class="row center muted"><span>Drop a video or subtitles here</span><span>·</span><button id="manual" class="link">Import .srt files</button></div>
     </div>
     <div id="output" hidden>
       <div class="row"><small id="time" class="grow"></small><button id="flag" class="link" hidden>Next flagged</button><button id="edit" class="link">Review</button></div>
@@ -93,12 +97,42 @@
     <div class="row" id="embedded" hidden><select class="grow" id="track" aria-label="Embedded subtitle track"></select><button id="extract">Use embedded</button></div>
     <button class="primary" id="go">Generate subtitles</button>
     <div class="row">
-      <button id="retry" class="link">Retry automatic search</button>
+      <button id="chooseTitle" class="link">Find by title</button>
+      <button id="retry" class="link">Retry search</button>
       <button id="account" class="link">OpenSubtitles account</button>
     </div>
   </section>
   <div id="status" role="status" hidden></div>
 </main>
+
+<dialog id="titles" aria-labelledby="titleHeading">
+  <div class="row">
+    <h2 class="grow" id="titleHeading">Find subtitles</h2>
+    <button data-close>Close</button>
+  </div>
+  <p id="titleHint" class="muted"></p>
+  <form id="catalog">
+    <label for="titleText">Title, IMDb or TMDB link</label>
+    <div class="row">
+      <input id="titleText" class="grow" maxlength="400" required placeholder="Movie name (year) or paste a link" autofocus>
+      <button class="primary" id="findTitle">Search</button>
+    </div>
+  </form>
+  <div id="catalogStatus" role="status" class="muted"></div>
+  <div id="titleResults"></div>
+  <form id="episodeForm" hidden>
+    <strong id="seriesName"></strong>
+    <div class="row">
+      <label class="grow">Season<input id="season" type="number" min="0" max="9999" required></label>
+      <label class="grow">Episode<input id="episode" type="number" min="1" max="99999" required></label>
+    </div>
+    <button class="primary wide">Find this episode</button>
+  </form>
+  <div class="row" id="titleFooter">
+    <button id="titleImport" class="link">Use .srt files</button>
+    <button id="titleAccount" class="link">OpenSubtitles account</button>
+  </div>
+</dialog>
 
 <dialog id="trackCheck" aria-labelledby="qualityTitle">
   <div class="row"><h2 id="qualityTitle" class="grow">Track check</h2><button data-close>Done</button></div>

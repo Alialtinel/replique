@@ -79,9 +79,77 @@ fn words(s: &str) -> String {
 }
 #[cfg(test)]
 fn best(list: &V, title: &str, stem: &str, lang: &str) -> Option<(u64, String)> {
-    ranked(list, title, stem, lang, "").into_iter().next()
+    ranked(list, title, stem, lang, "", None).into_iter().next()
 }
-fn ranked(list: &V, title: &str, stem: &str, lang: &str, reference: &str) -> Vec<(u64, String)> {
+fn exact_title(info: &V, title: &str) -> bool {
+    [
+        "title",
+        "movie_name",
+        "feature_title",
+        "parent_title",
+        "original_title",
+    ]
+    .iter()
+    .any(|k| info[*k].as_str().is_some_and(|s| words(s) == words(title)))
+}
+
+// Decide once across both result sets, before spending any download quota.
+// A unique fingerprint outranks a name. Multiple plausible IDs require a choice.
+fn automatic_target(lists: &[(&str, Result<V>)], title: &str, stem: &str) -> Result<Option<V>> {
+    let mut ids = std::collections::BTreeMap::new();
+    let mut best = 0;
+    for (lang, list) in lists {
+        let Ok(list) = list else { continue };
+        for row in list.as_array().into_iter().flatten() {
+            let a = &row["attributes"];
+            let info = &a["feature_details"];
+            if a["language"] != *lang || a["foreign_parts_only"] == true {
+                continue;
+            }
+            let Some(id) = info["feature_id"]
+                .as_u64()
+                .or_else(|| info["feature_id"].as_str()?.parse().ok())
+                .filter(|n| *n > 0)
+            else {
+                continue;
+            };
+            let same = a["files"][0]["file_name"]
+                .as_str()
+                .is_some_and(|name| words(name.trim_end_matches(".srt")) == words(stem));
+            let priority = if a["moviehash_match"] == true {
+                3
+            } else if same {
+                2
+            } else if exact_title(info, title) {
+                1
+            } else {
+                continue;
+            };
+            if priority < best {
+                continue;
+            }
+            if priority > best {
+                ids.clear();
+                best = priority
+            }
+            ids.insert(id, json!({"id":id,"imdb":info["imdb_id"]}));
+        }
+    }
+    if ids.len() > 1 {
+        return Err(
+            "Several titles match this video. Choose the correct release year or episode.".into(),
+        );
+    }
+    Ok(ids.into_values().next())
+}
+fn ranked(
+    list: &V,
+    title: &str,
+    stem: &str,
+    lang: &str,
+    reference: &str,
+    target: Option<&V>,
+) -> Vec<(u64, String)> {
     let mut choices = vec![];
     for hit in list.as_array().into_iter().flatten() {
         let a = &hit["attributes"];
@@ -90,15 +158,7 @@ fn ranked(list: &V, title: &str, stem: &str, lang: &str, reference: &str) -> Vec
             continue;
         }
         let matched = a["moviehash_match"] == true;
-        let exact = [
-            "title",
-            "movie_name",
-            "feature_title",
-            "parent_title",
-            "original_title",
-        ]
-        .iter()
-        .any(|k| info[*k].as_str().is_some_and(|s| words(s) == words(title)));
+        let exact = exact_title(info, title);
         let Some(files) = a["files"].as_array() else {
             continue;
         };
@@ -114,7 +174,11 @@ fn ranked(list: &V, title: &str, stem: &str, lang: &str, reference: &str) -> Vec
             .or_else(|| a["release"].as_str())
             .unwrap_or("Subtitle");
         let same = words(name.trim_end_matches(".srt")) == words(stem);
-        if !(matched || exact || same) {
+        if let Some(selected) = target {
+            if !crate::identify::matches(info, selected) {
+                continue;
+            }
+        } else if !(matched || exact || same) {
             continue;
         }
         let release = |s: &str| {
@@ -155,7 +219,12 @@ fn cache(id: &str, lang: &str) -> Option<PathBuf> {
             .join(format!("{id}.{lang}.json")),
     )
 }
-fn local(path: &Path, id: &str, lang: &str, tracks: &V) -> Option<V> {
+fn local(path: &Path, id: &str, lang: &str, tracks: &V, choice: &V) -> Option<V> {
+    // A selected title takes priority over an automatically detected sidecar or
+    // embedded track. Explicitly imported tracks are handled before this step.
+    if !choice.is_null() {
+        return cached(id, lang, choice);
+    }
     let stem = path.file_stem()?.to_str()?;
     let codes = if lang == "en" {
         &["en", "eng", "english"][..]
@@ -183,8 +252,11 @@ fn local(path: &Path, id: &str, lang: &str, tracks: &V) -> Option<V> {
             }
         }
     }
+    cached(id, lang, choice)
+}
+fn cached(id: &str, lang: &str, choice: &V) -> Option<V> {
     let mut data: V = serde_json::from_slice(&fs::read(cache(id, lang)?).ok()?).ok()?;
-    if !data.is_object() {
+    if !data.is_object() || data["choice"] != *choice {
         return None;
     }
     data["source"] = json!("OpenSubtitles cache");
@@ -251,15 +323,29 @@ fn rejection(k: &str, track: &V, reason: &str) -> V {
 }
 
 fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
-    let path = Path::new(v["path"].as_str().ok_or("Choose a video.")?);
-    let stem = path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .ok_or("Invalid video name")?;
-    let (t, params) = title(stem);
-    let id = movie_id(path).unwrap_or_default();
-    let ms = crate::validate::duration(path);
-    let mut out = json!({"title":t,"duration":ms});
+    let path = v["path"].as_str().filter(|s| !s.is_empty()).map(Path::new);
+    let id = path.and_then(movie_id).unwrap_or_default();
+    let explicit = !v["choice"].is_null();
+    let chosen = if explicit {
+        crate::identify::choice(&v["choice"])?
+    } else {
+        cache(&id, "title")
+            .and_then(|p| fs::read(p).ok())
+            .and_then(|data| serde_json::from_slice::<V>(&data).ok())
+            .and_then(|data| crate::identify::choice(&data).ok())
+            .unwrap_or(V::Null)
+    };
+    if path.is_none() && chosen.is_null() {
+        return Err("Choose a video or search for a title.".into());
+    }
+    let stem = path.and_then(|p| p.file_stem()?.to_str()).unwrap_or("");
+    let (t, params) = if let Some(name) = chosen["title"].as_str() {
+        (name.to_owned(), String::new())
+    } else {
+        title(stem)
+    };
+    let ms = path.and_then(crate::validate::duration);
+    let mut out = json!({"title":t,"duration":ms,"choice":chosen});
     let mut rejected = vec![];
     let mut missing = vec![];
     let mut skip = std::collections::HashMap::new();
@@ -274,7 +360,7 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
         let track = if supplied(k) {
             Some(json!({"cues":v[k],"name":"Imported","source":"Imported"}))
         } else {
-            local(path, &id, k, &v["tracks"])
+            path.and_then(|p| local(p, &id, k, &v["tracks"], &chosen))
         };
         if let Some(found) = track {
             let other = if k == "fr" { "en" } else { "fr" };
@@ -307,6 +393,7 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
                 return Ok(out);
             }
         };
+        opts["choice"] = chosen.clone();
         opts["query"] = json!(t);
         opts["params"] = json!(params);
         if !id.is_empty() {
@@ -330,6 +417,19 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
                 .map(|(k, j)| (k, j.join().unwrap_or_else(|_| Err("Search stopped".into()))))
                 .collect::<Vec<_>>()
         });
+        let inferred = if chosen.is_null() {
+            match automatic_target(&lists, &t, stem) {
+                Ok(id) => id,
+                Err(reason) => {
+                    out["identify"] = json!(true);
+                    out["message"] = json!(reason);
+                    out["rejected"] = json!(rejected);
+                    return Ok(out);
+                }
+            }
+        } else {
+            Some(chosen.clone())
+        };
         for (k, result) in lists {
             let other = if k == "en" { "fr" } else { "en" };
             let list = match result {
@@ -340,7 +440,10 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
                 }
             };
             let reference = out[other]["name"].as_str().unwrap_or("");
-            let choices = ranked(&list, &t, stem, k, reference);
+            let choices = ranked(&list, &t, stem, k, reference, inferred.as_ref());
+            if choices.is_empty() && chosen.is_null() {
+                out["identify"] = json!(true);
+            }
             let mut error =
                 format!("No verified {k} release. Try another release in OpenSubtitles.");
             for (file, name) in attempts(choices, skip.get(k)) {
@@ -367,7 +470,11 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
                         if !stats.is_null() {
                             out["validation"] = stats
                         }
+                        track["choice"] = chosen.clone();
                         store(&id, k, &track);
+                        if explicit {
+                            store(&id, "title", &chosen)
+                        }
                         out[k] = track;
                         break;
                     }
@@ -435,6 +542,43 @@ fn retry_budget_counts_only_distinct_eligible_downloads() {
 }
 
 #[test]
+fn ambiguous_titles_pause_before_downloading() {
+    let a = json!({"attributes":{"language":"en","feature_details":{"title":"Same","year":1981,"feature_id":"7"}}});
+    let mut b = json!({"attributes":{"language":"fr","feature_details":{"title":"Same","year":2010,"feature_id":8}}});
+    let lists = vec![("en", Ok(json!([a]))), ("fr", Ok(json!([b])))];
+    assert!(automatic_target(&lists, "Same", "Same").is_err());
+    b["attributes"]["moviehash_match"] = json!(true);
+    let lists = vec![("en", Ok(json!([a]))), ("fr", Ok(json!([b])))];
+    let choice = automatic_target(&lists, "Same", "Same").unwrap().unwrap();
+    assert_eq!(choice["id"], 8);
+    assert!(!crate::identify::matches(
+        &a["attributes"]["feature_details"],
+        &choice
+    ));
+}
+
+#[test]
+fn stream_by_id_without_video_or_duration() {
+    let opts = json!({"api":"fixture-only","username":"example","password":"dummy"});
+    let results = crate::identify::find("https://www.imdb.com/title/tt0012345/", &opts).unwrap();
+    assert_eq!(results[0]["year"], 2019);
+    assert_eq!(results[0]["id"], 7);
+    assert!(results[0]["poster"].is_string());
+    let request = json!({"path":"","choice":results[0]});
+    let out = obtain_with(&request, || Ok(opts.clone())).unwrap();
+    assert_eq!(out["en"]["cues"][0]["text"], "Hello");
+    assert_eq!(out["fr"]["cues"][0]["text"], "Bonjour");
+    assert_eq!(out["rejected"], json!([]));
+    assert!(out["duration"].is_null());
+    assert!(out["choice"]["poster"].is_null());
+    let with_import = json!({"choice":results[0],"fr":out["fr"]["cues"]});
+    let retry = obtain_with(&with_import, || Ok(opts)).unwrap();
+    assert!(retry["fr"].is_null());
+    assert_eq!(retry["en"]["cues"], out["en"]["cues"]);
+    assert!(obtain_with(&json!({"path":""}), || panic!("no lookup")).is_err());
+}
+
+#[test]
 fn automatic_download_and_cache() {
     let stamp = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -447,7 +591,7 @@ fn automatic_download_and_cache() {
     video[..16].copy_from_slice(&stamp.to_le_bytes());
     fs::write(&path, &video).unwrap();
     let id = movie_id(&path).unwrap();
-    let files = ["en", "fr"].map(|lang| cache(&id, lang).unwrap());
+    let files = ["en", "fr", "title"].map(|lang| cache(&id, lang).unwrap());
     assert!(files.iter().all(|p| !p.exists()));
     let request = json!({"path":path,"tracks":[]});
     let first = obtain_with(&request, || {
@@ -473,6 +617,16 @@ fn automatic_download_and_cache() {
         || Err("offline".into()),
     )
     .unwrap();
+    let changed =
+        json!({"path":path,"choice":{"id":7,"imdb":12345,"title":"Other edition","kind":"movie"}});
+    let corrected = obtain_with(&changed, || {
+        Ok(json!({"api":"fixture-only","username":"example","password":"dummy"}))
+    })
+    .unwrap();
+    assert_eq!(corrected["en"]["name"], "Good");
+    let remembered = obtain_with(&request, || panic!("expected both tracks in cache")).unwrap();
+    assert_eq!(remembered["title"], "Other edition");
+    assert_eq!(remembered["fr"]["name"], "Good");
     assert_eq!(fs::read(&path).unwrap(), video);
     for f in files {
         if f.exists() {

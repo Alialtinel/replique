@@ -15,9 +15,10 @@ const samples = [
    [['Dehors','#ffce82'],[', ',''],['il pleut des cordes','#80ebda'],['.','']]]
 ]
 
-let video = '', duration = null, tracks = [], selected = 'en'
+let video = '', duration = null, tracks = [], selected = 'en', titleChoice = null
 let sources = { en: [], fr: [] }, names = { en: '', fr: '' }
 let origins = {}, rejected = [], resultCheck = null
+const manualTracks = new Set()
 let rows = [], dest = '', index = 0, savedSettings = ''
 let busy = false, stopping = false, editing = false
 let completed = [], signature = '', revision = 0
@@ -77,7 +78,8 @@ function clearVideo() {
   video = dest = savedSettings = ''
   tracks = []; duration = null; rows = []; index = 0
   sources = {en:[],fr:[]}; names = {en:'',fr:''}
-  origins = {}; rejected = []; resultCheck = null
+  origins = {}; rejected = []; resultCheck = null; titleChoice = null
+  manualTracks.clear()
   $('query').value = ''
   editing = false
   clearProgress()
@@ -210,6 +212,7 @@ function showCheck(report) {
       ' sampled lines share words or translations, versus '+stats.control+' out of sync. '+stats.shared+
       ' possible shared '+(stats.shared === 1 ? 'name.' : 'names.')+' These checks cannot verify every line.')
   }
+  if (!video) evidence.push('No video to check against. Streaming editions may have different timing.')
   $('evidence').textContent = evidence.join(' ')
   $('rejections').hidden = !skipped.length
   $('rejections').open = report !== resultCheck
@@ -238,7 +241,9 @@ function load(lang, cues, name, origin) {
 function showSources(lang = missing(), problem = '') {
   selected = lang
   page('sources')
-  label('movie', video ? nameOf(video) : 'Subtitle files')
+  label('movie', titleChoice ? titleLabel(titleChoice) : video ? nameOf(video) : 'Subtitle files')
+  $('chooseTitle').textContent = titleChoice ? 'Change title' : 'Find by title'
+  $('chooseTitle').hidden = manualTracks.size === 2
   $('back').hidden = !rows.length
   $('skipped').hidden = !rejected.length
   for (const k of ['en','fr']) {
@@ -257,7 +262,7 @@ function showSources(lang = missing(), problem = '') {
   $('import').textContent = 'Import '+langs[lang]+' .srt'
   $('import').classList.toggle('primary',!sources[lang].length)
   $('embedded').hidden = !tracks.length
-  $('retry').hidden = !video || hasBoth()
+  $('retry').hidden = !(video || titleChoice) || hasBoth()
   $('go').hidden = !sources.en.length && !sources.fr.length
   $('go').classList.toggle('primary',hasBoth() || !!completed.length)
   $('go').textContent = completed.length ? 'Resume generation' : hasBoth()
@@ -268,6 +273,7 @@ on('manual', () => showSources('en'))
 on('change', () => { editing = true; showSources(hasBoth() ? 'fr' : missing()) })
 on('back', showPreview)
 on('remove', () => {
+  manualTracks.delete(selected)
   sources[selected] = []
   names[selected] = ''
   clearProgress()
@@ -275,6 +281,7 @@ on('remove', () => {
 })
 async function acceptTrack(k,cues,name,origin = 'OpenSubtitles') {
   load(k,cues,name,origin)
+  manualTracks.add(k)
   selected = k
   if (video && !editing && hasBoth()) return generate()
   showSources(hasBoth() ? k : missing())
@@ -311,7 +318,7 @@ function startWork(n, text) {
   $('stages').children[2].textContent = 'Match words and phrases'
   $('stop').disabled = false
   $('stop').textContent = 'Cancel'
-  label('workingFile', video ? nameOf(video) : 'English + French')
+  label('workingFile', titleChoice ? titleLabel(titleChoice) : video ? nameOf(video) : 'English + French')
   page('processing')
   stage(n,text)
 }
@@ -324,14 +331,15 @@ on('stop', () => {
   $('stop').textContent = 'Stopping after this step…'
 })
 async function obtain() {
-  if (busy || !video) return
-  startWork(0,'Checking this folder and embedded tracks…')
+  if (busy || (!video && !titleChoice)) return
+  startWork(0,video ? 'Checking this folder and embedded tracks…' : 'Looking for subtitles…')
   try {
-    tracks = await call('media',{path:video}).catch(() => [])
+    tracks = video ? await call('media',{path:video}).catch(() => []) : []
     $('track').replaceChildren(...tracks.map(t=>new Option(t.label,t.id)))
     checkStop()
     stage(0,'Looking for '+(sources.en.length ? 'French' : sources.fr.length ? 'English' : 'English and French')+' subtitles…')
-    const found = await call('auto',{path:video,tracks,...sources})
+    const found = await call('auto',{path:video,tracks,choice:titleChoice,...sources})
+    if (found.choice) titleChoice = found.choice
     duration = found.duration
     rejected = found.rejected || []
     $('query').value = found.title
@@ -345,6 +353,7 @@ async function obtain() {
       const reason = rejected.find(r => !sources[r.lang].length)
       if (reason) issues.unshift(langs[reason.lang]+' · '+reason.source+' · '+reason.reason)
       showSources(missing(),issues.join(' ') || 'No suitable subtitle track found. Choose another source.')
+      if (found.identify && !titleChoice) openTitles(found.title,found.message || 'Check the title or try an IMDb link.')
       return
     }
   } catch (e) {
@@ -407,7 +416,7 @@ async function generate() {
       (p.mode === 'ollama' && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//i.test(p.url)))
     if (!dual || remote) {
       const text = (remote ? 'Your configured providers will receive subtitle text and may charge per request. ' : '')+
-        'Processing the full video can take hours. You can pause and resume in this window.'
+        'Processing the full subtitle track can take hours. You can pause and resume in this window.'
       const ok = await ask(dual ? 'Use the language model?' : 'Generate '+langs[missing()]+' translation?',text,'Continue')
       if (!ok) { showSources(selected); return }
     }
