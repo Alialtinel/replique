@@ -1,5 +1,6 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 mod acquire;
+mod audio;
 mod identify;
 mod fast;
 mod expanded;
@@ -136,6 +137,7 @@ fn api(owner: isize, route: &str, v: V) -> Result<V> {
             subs::parse(&std::fs::read(path).map_err(|e| e.to_string())?)
         }
         "/media" => media(path, v["track"].as_u64()),
+        "/audio_sync" => Ok(audio::check(path, v["duration"].as_u64(), arr("rows"))),
         "/review" => subs::paint(&v, &v),
         "/pair" => {
             let (en, fr) = (arr("en"), arr("fr"));

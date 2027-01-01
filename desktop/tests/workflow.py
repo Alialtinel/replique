@@ -33,6 +33,7 @@ window.__TAURI__ = {
         return {title:'Example',choice:data.choice,en,fr}
       case 'pick': return 'Manual.'+data.kind+'.srt'
       case 'srt': return track('Bonjour','Manual').cues
+      case 'audio_sync': return {status:'aligned'}
       case 'pair':
         if (window.badCut) throw 'Track mismatch. Choose another release.'
         return {rows:data.en.map((cue,i) => ({...cue,en:cue.text,fr:data.fr[i]?.text})),
@@ -71,7 +72,7 @@ def check(browser, width, height):
     # a reviewed cue and re-drop the same movie without redoing any work.
     page.evaluate("drop('Example.mp4')")
     page.wait_for_selector("#play")
-    assert page.evaluate("calls") == ["media", "auto", "pair", "match_local", "export"]
+    assert page.evaluate("calls") == ["media", "auto", "pair", "audio_sync", "match_local", "export"]
     page.click("#next")
     page.click("#edit")
     page.fill("#editFr", "Patiente.")

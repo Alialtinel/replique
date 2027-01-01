@@ -151,9 +151,9 @@ def check(browser, width, height, theme):
     page.click("#reset")
     page.evaluate("dropMovie()")
     page.wait_for_selector("#play")
-    assert page.is_hidden("#syncOpen")
+    assert page.is_visible("#syncOpen")
     page.click("#copy")
-    assert page.is_hidden("#syncExport")
+    assert page.is_visible("#syncExport")
     assert not errors, errors
     page.close()
     print(f"Stream timing passed at {width} x {height} in {theme} mode")

@@ -22,7 +22,7 @@ const manualTracks = new Set()
 let rows = [], dest = '', index = 0, savedSettings = ''
 let savedFormat = 'ass'
 let busy = false, stopping = false, editing = false
-let completed = [], signature = '', revision = 0
+let completed = [], signature = '', revision = 0, pendingAudio = null
 let resultProviders = ''
 let navigation = 0
 
@@ -73,6 +73,7 @@ function currentSettings() {
 function clearProgress() {
   revision++
   completed = []
+  pendingAudio = null
   signature = ''
 }
 function hasBoth() { return sources.en.length > 0 && sources.fr.length > 0 }
@@ -119,12 +120,15 @@ function showPreview() {
   $('copy').hidden = !dest
   $('flag').hidden = !rows.some(r => r.flagged || r.missing)
   if (result) {
-    $('syncOpen').hidden = $('syncExport').hidden = !!video
+    $('syncOpen').hidden = $('syncExport').hidden = false
     $('syncOpen').textContent = $('syncExport').textContent = resultCheck.sync?.changed ? 'Synced…' : 'Sync…'
     const stats = resultCheck.stats
     const limited = stats?.short || stats?.limited
-    $('quality').classList.toggle('warning', !!limited)
-    $('quality').textContent = limited ? 'Limited check'
+    const audio = resultCheck.audio?.status
+    const warning = audio && !['aligned','adjusted','short'].includes(audio) && !resultCheck.sync?.changed
+    $('quality').classList.toggle('warning', !!(limited || warning))
+    $('quality').textContent = warning ? 'Check audio' : limited ? 'Limited check'
+      : resultCheck.sync?.automatic ? 'Audio synced'
       : stats && (stats.offset || stats.scale !== 1) ? 'Timing fixed' : 'Track check'
   }
   preview(index)
@@ -218,16 +222,17 @@ function showCheck(report) {
     const gaps = rows.filter(r=>r.missing).length
     if (gaps) timing.push(gaps+' of '+rows.length+' lines lack French. Use Next flagged to review.')
     if (!stats) timing.push('One source track. No second track to compare.')
-    else if (stats.short) timing.push('Too few cues to check dialogue or correct timing. Original timing used.')
+    else if (stats.short) timing.push('Too few cues to check dialogue or correct timing between tracks.')
     else {
       if (stats.limited) timing.push('Limited dialogue evidence. Check the preview before playback.')
       const corrections = []
       if (stats.scale !== 1) corrections.push('×'+stats.scale.toFixed(5))
       if (stats.offset) corrections.push((stats.offset > 0 ? '+' : '')+stats.offset+' ms')
-      timing.push(corrections.length ? 'French timing adjusted ('+corrections.join(', ')+'). English timestamps preserved.' : 'No timing adjustment needed.')
+      timing.push(corrections.length ? 'French timing adjusted ('+corrections.join(', ')+') to match English.' : 'English and French already matched each other in time.')
     }
   }
-  if (report.sync?.changed) timing.push('Stream timing adjusted separately for both languages.')
+  if (report.audio) timing.push(audioSummary(report))
+  else if (report.sync?.changed) timing.push('Stream timing adjusted separately for both languages.')
   $('timingInfo').textContent = timing.join(' ')
   const evidence = []
   if (video) evidence.push(duration >= 90000 ? 'Video duration checked ('+clock(duration)+').' :
@@ -485,13 +490,19 @@ async function generate() {
   const providerConfig = providerSettings(settings.method)
   const sig = JSON.stringify([revision,settings,providerConfig])
   if (sig !== signature && !await canRestart()) return
-  if (sig !== signature) { completed = []; signature = sig }
+  if (sig !== signature) { completed = []; pendingAudio = null; signature = sig }
   startWork(1,'Checking track length and timing…')
   try {
     const {rows:paired,validation} = await call('pair',{...sources,duration})
     checkStop()
     if (!paired.length) throw new Error('Import at least one subtitle track.')
     if (plain && paired.some(r=>!r.en || !r.fr)) throw new Error('Uncolored output needs both languages on every line.')
+    if (video && !pendingAudio) {
+      stage(1,'Checking subtitle timing against speech…')
+      pendingAudio = await call('audio_sync',{path:video,duration,rows:paired.map(({start,end}) => ({start,end}))})
+        .catch(() => ({status:'unavailable'}))
+      checkStop()
+    }
     $('stages').children[2].textContent = plain ? 'Combine the tracks' : dual ? 'Match words and phrases' : 'Translate and match phrases'
     $('stop').textContent = 'Pause'
     while (completed.length < paired.length) {
@@ -538,7 +549,9 @@ async function generate() {
     stage(3,autoSave ? 'Writing the .ass file…' : 'Preparing the preview…')
     rows = completed
     // Keep diagnostics tied to this preview even if replacement fails or is canceled.
-    resultCheck = {stats:validation, info:describeTracks(true), skipped:rejected, revision}
+    resultCheck = {stats:validation, info:describeTracks(true), skipped:rejected, revision, audio:pendingAudio}
+    if (pendingAudio?.status === 'adjusted') applyAudioTiming(pendingAudio)
+    pendingAudio = null
     resultProviders = providerConfig
     completed = []
     signature = ''

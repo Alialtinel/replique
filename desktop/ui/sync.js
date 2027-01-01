@@ -2,13 +2,14 @@
 
 // Calibrate a finished bilingual timeline. Source tracks and the pairing result
 // stay untouched. Each change is relative to the original integer milliseconds.
-{
+const {applyAudioTiming, audioSummary} = (() => {
   const dialog = $('syncDialog')
   const picker = $('syncPicker')
   // 23.976 is 24000/1001. Divide after multiplying to keep half-ms ties exact.
   const rates = {
     same:[1,1], 'ntsc-pal':[24000,25*1001], 'pal-ntsc':[25*1001,24000],
-    'film-pal':[24,25], 'pal-film':[25,24]
+    'film-pal':[24,25], 'pal-film':[25,24],
+    'ntsc-film':[1000,1001], 'film-ntsc':[1001,1000]
   }
   const stamp = t => clock(t)+'.'+String(t%1000).padStart(3,'0')
   const range = cue => stamp(cue.start)+' – '+stamp(cue.end)
@@ -29,12 +30,13 @@
     const [,h='0',m,s,ms=''] = match
     return (+h*3600 + +m*60 + +s)*1000 + Number(ms.padEnd(3,'0'))
   }
+  function fixed(rate, delay) {
+    const [source,target] = rates[rate]
+    return t => Math.round(t*source/target)+delay
+  }
   function transform() {
     const mode = val('syncMode')
-    if (mode === 'manual') {
-      const delay = delayMs(), [source,target] = rates[val('syncRate')]
-      return t => Math.round(t*source/target)+delay
-    }
+    if (mode === 'manual') return fixed(val('syncRate'), delayMs())
     const x = original[first].start, y = playerTime('syncFirstTime')
     if (mode === 'one') return t => y+(t-x)
     if (second == null || original[second].start <= x) throw new Error('Choose a second line that starts later.')
@@ -43,9 +45,8 @@
     const span = original[second].start-x
     return t => y+Math.round((t-x)*(end-y)/span)
   }
-  function calculate() {
-    const adjust = transform()
-    return original.map(({start,end},i) => {
+  function calculate(source, adjust) {
+    return source.map(({start,end},i) => {
       const a = adjust(start), b = adjust(end)
       if (a < 0) throw new Error('Line '+(i+1)+' would start before zero. Adjust timing.')
       if (b > 360000000) throw new Error('Line '+(i+1)+' would end after 100 hours.')
@@ -75,7 +76,7 @@
     if (mode !== 'manual' && !val('syncFirstTime').trim()) return
     if (mode === 'two' && second != null && !val('syncSecondTime').trim()) return
     try {
-      const adjusted = calculate()
+      const adjusted = calculate(original, transform())
       $('syncAfter').textContent = range(adjusted[inspect])
       $('syncApply').disabled = false
       return adjusted
@@ -99,6 +100,32 @@
     populate(resultCheck.sync)
     dialog.showModal()
   }
+  function applyAudioTiming(audio) {
+    // Run once on completed results, never on source tracks or resumable batches.
+    const before = rows.map(({start,end}) => ({start,end}))
+    const adjusted = calculate(before, fixed(audio.rate, audio.offset))
+    resultCheck.sync = {original:before, changed:true, automatic:true, rate:audio.rate, delay:String(audio.offset/1000)}
+    adjusted.forEach((time,i) => Object.assign(rows[i], time))
+  }
+  function audioSummary({audio, sync}) {
+    if (sync?.automatic) {
+      const rate = [...$('syncRate').options].find(o => o.value === audio.rate).text
+      const changes = []
+      if (audio.rate !== 'same') changes.push(rate)
+      if (audio.offset) changes.push(Math.abs(audio.offset)/1000+' s '+(audio.offset > 0 ? 'later' : 'earlier'))
+      return 'Speech check adjusted both languages ('+changes.join(', ')+'). Use Synced… to adjust or reset timing.'
+    }
+    if (sync?.changed) return 'Manual timing applied to both languages.'
+    return ({
+      adjusted:'Automatic speech adjustment reset. Original timing restored.',
+      aligned:'Speech samples agree with the subtitle timing.',
+      short:'Too little dialogue or video for a speech check.',
+      unavailable:'Audio check unavailable. Timing kept. Use Sync… to adjust it manually.',
+      range:'A speech adjustment would move a line outside the video. Timing kept.',
+      inconsistent:'Timing differs across the video. Check for a different cut. Timing kept.',
+      weak:'No clear match to speech. Timing kept. Use Sync… for manual adjustments.'
+    })[audio.status]
+  }
   on('syncOpen', open)
   on('syncExport', open)
   on('syncReset', () => populate())
@@ -118,6 +145,11 @@
   on('syncApply', () => {
     const adjusted = previewTiming()
     if (!adjusted) return
+    const unchanged = adjusted.every((c,i) => c.start === rows[i].start && c.end === rows[i].end)
+    if (unchanged && resultCheck.sync?.automatic) {
+      dialog.close()
+      return
+    }
     resultCheck.sync = {
       original, first, second, mode:val('syncMode'), delay:val('syncDelay'), rate:val('syncRate'),
       firstTime:val('syncFirstTime'), secondTime:val('syncSecondTime'),
@@ -193,4 +225,5 @@
   on('syncInspect', () => chooseLine('inspect'))
   on('syncFirst', () => chooseLine('first'))
   on('syncSecond', () => chooseLine('second'))
-}
+  return {applyAudioTiming, audioSummary}
+})()
