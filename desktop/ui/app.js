@@ -23,6 +23,8 @@ let rows = [], dest = '', index = 0, savedSettings = ''
 let savedFormat = 'ass'
 let busy = false, stopping = false, editing = false
 let completed = [], signature = '', revision = 0
+let resultProviders = ''
+let navigation = 0
 
 async function call(op, data = {}) {
   try { return await window.__TAURI__.core.invoke('run', {op, data}) }
@@ -49,9 +51,13 @@ function ask(title, text, yes) {
     () => resolve(dialog.returnValue === 'yes'), {once:true}))
 }
 function page(id) {
+  navigation++
   message()
   for (const panel of document.querySelectorAll('.page')) panel.hidden = panel.id !== id
-  $('reset').hidden = id === 'processing' || (id === 'previewPage' && !rows.length)
+  const home = id === 'previewPage' && !rows.length
+  $('resume').hidden = !home || !(video || titleChoice || sources.en.length || sources.fr.length)
+  $('resume').title = $('movie').textContent
+  $('reset').hidden = id === 'processing' || home
   $('settings').hidden = id === 'processing'
   window.scrollTo(0, 0)
 }
@@ -72,16 +78,22 @@ function clearProgress() {
 function hasBoth() { return sources.en.length > 0 && sources.fr.length > 0 }
 function missing() { return sources.en.length ? 'fr' : 'en' }
 function canLeave() {
-  return !(completed.length || (rows.length && !dest)) ||
-    ask('Start over?', 'Unsaved changes and unfinished work will be lost.', 'Start over')
+  return !(completed.length || (rows.length && !dest) || (manualTracks.size && revision !== resultCheck?.revision)) ||
+    ask('Start over?', 'This will discard unsaved changes, track selections and unfinished work.', 'Start over')
+}
+function canRestart() {
+  return !completed.length || ask('Restart generation?',
+    'Changing inputs will discard '+completed.length+' completed lines. You can keep the current settings to resume.', 'Restart')
 }
 function clearVideo() {
-  video = dest = savedSettings = ''
-  tracks = []; duration = null; rows = []; index = 0
+  video = dest = savedSettings = resultProviders = ''
+  tracks = []; duration = null; rows = []; index = 0; selected = 'en'
   sources = {en:[],fr:[]}; names = {en:'',fr:''}
   origins = {}; rejected = []; resultCheck = null; titleChoice = null
   manualTracks.clear()
   $('query').value = ''
+  $('titleText').value = ''
+  resetResults()
   editing = false
   clearProgress()
 }
@@ -244,13 +256,36 @@ function load(lang, cues, name, origin) {
   origins[lang] = origin
   clearProgress()
 }
+// Keep the latest result attached to its own inputs. Navigating back never
+// pairs, translates or exports again, even after manual edits or timing changes.
+function providerSettings(method) {
+  if (method === 'plain' || (hasBoth() && method !== 'llm')) return ''
+  const stages = method === 'llm' ? [0,1,2] : [0,2]
+  return JSON.stringify(stages.map(i => {
+    const {mode,url,model,json} = provider(i)
+    return [mode,url,model,json]
+  }))
+}
+function currentResult(settings) {
+  return rows.length && resultCheck.revision === revision && savedSettings === JSON.stringify(settings)
+    && resultProviders === providerSettings(settings.method)
+}
+function updateSourceAction() {
+  $('go').hidden = (!sources.en.length && !sources.fr.length) || !!currentResult(currentSettings())
+  $('go').classList.toggle('primary',hasBoth() || !!completed.length)
+  $('go').textContent = completed.length ? 'Resume generation' : hasBoth()
+    ? 'Generate subtitles' : 'Generate '+langs[missing()]+' translation'
+}
+$('config').addEventListener('close', () => {
+  if (!$('sources').hidden) updateSourceAction()
+})
 function showSources(lang = missing(), problem = '') {
   selected = lang
   page('sources')
   label('movie', titleChoice ? titleLabel(titleChoice) : video ? nameOf(video) : 'Subtitle files')
   $('chooseTitle').textContent = titleChoice ? 'Change title' : 'Find by title'
   $('chooseTitle').hidden = manualTracks.size === 2
-  $('back').hidden = !rows.length
+  $('back').querySelector('span').textContent = rows.length ? 'Back to result' : 'Back'
   $('skipped').hidden = !rejected.length
   for (const k of ['en','fr']) {
     const found = !!sources[k].length, button = $(k)
@@ -269,16 +304,15 @@ function showSources(lang = missing(), problem = '') {
   $('import').classList.toggle('primary',!sources[lang].length)
   $('embedded').hidden = !tracks.length
   $('retry').hidden = !(video || titleChoice) || hasBoth()
-  $('go').hidden = !sources.en.length && !sources.fr.length
-  $('go').classList.toggle('primary',hasBoth() || !!completed.length)
-  $('go').textContent = completed.length ? 'Resume generation' : hasBoth()
-    ? 'Generate subtitles' : 'Generate '+langs[missing()]+' translation'
+  updateSourceAction()
 }
 for (const k of ['en','fr']) on(k, () => showSources(k))
-on('manual', () => showSources('en'))
-on('change', () => { editing = true; showSources(hasBoth() ? 'fr' : missing()) })
+on('manual', () => showSources(selected))
+on('resume', () => { page('sources'); updateSourceAction() })
+on('change', () => { editing = true; showSources(selected) })
 on('back', showPreview)
-on('remove', () => {
+on('remove', async () => {
+  if (!await canRestart()) return
   manualTracks.delete(selected)
   sources[selected] = []
   names[selected] = ''
@@ -286,6 +320,7 @@ on('remove', () => {
   showSources(selected)
 })
 async function acceptTrack(k,cues,name,origin = 'OpenSubtitles') {
+  if (!await canRestart()) return
   load(k,cues,name,origin)
   manualTracks.add(k)
   selected = k
@@ -294,17 +329,17 @@ async function acceptTrack(k,cues,name,origin = 'OpenSubtitles') {
 }
 async function importSrt(k,path) {
   if (!path) return
-  const version = revision
+  const version = navigation
   const cues = await call('srt',{path})
-  if (version === revision && !busy) await acceptTrack(k,cues,nameOf(path),'Imported')
+  if (version === navigation && !busy) await acceptTrack(k,cues,nameOf(path),'Imported')
 }
 on('import',async () => importSrt(selected,await call('pick',{kind:selected})))
 on('extract', async () => {
-  const k = selected, track = +val('track'), version = revision
+  const k = selected, track = +val('track'), version = navigation
   $('extract').disabled = true
   try {
     const cues = await call('media',{path:video,track})
-    if (version !== revision || busy) return
+    if (version !== navigation || busy) return
     await acceptTrack(k,cues,$('track').selectedOptions[0].text,'Embedded')
   } finally { $('extract').disabled = false }
 })
@@ -350,6 +385,10 @@ async function obtain() {
     rejected = found.rejected || []
     $('query').value = found.title
     // Some early returns include the supplied track as "Imported". Keep its original name.
+    if (['en','fr'].some(k => !sources[k].length && found[k]?.cues?.length) && !await canRestart()) {
+      showSources(selected)
+      return
+    }
     for (const k of ['en','fr']) {
       if (!sources[k].length && found[k]?.cues?.length) load(k,found[k].cues,found[k].name,found[k].source || 'Automatic')
     }
@@ -366,10 +405,14 @@ async function obtain() {
     showSources(missing(),e.message)
     return
   } finally { busy = false }
-  await generate()
+  // A replacement release is a draft until the user chooses to regenerate.
+  if (rows.length) showSources(selected)
+  else await generate()
 }
 async function openVideo(path) {
-  if (!path || busy || !await canLeave()) return
+  if (!path || busy) return
+  if (path === video) return rows.length ? showPreview() : showSources(selected)
+  if (!await canLeave()) return
   clearVideo()
   video = path
   $('query').value = nameOf(video).replace(/\.[^.]+$/,'')
@@ -398,6 +441,7 @@ window.__TAURI__.event.listen('replique-drop',async ({payload:path})=>{
 async function generate() {
   if (busy) return
   const settings = currentSettings()
+  if (currentResult(settings)) return showPreview()
   const local = ['model','dictionary'].includes(settings.method)
   const plain = settings.method === 'plain'
   const dual = hasBoth()
@@ -431,7 +475,9 @@ async function generate() {
     showPreview()
     return
   }
-  const sig = JSON.stringify([revision,settings,...providers.map(p=>({...p,key:null}))])
+  const providerConfig = providerSettings(settings.method)
+  const sig = JSON.stringify([revision,settings,providerConfig])
+  if (sig !== signature && !await canRestart()) return
   if (sig !== signature) { completed = []; signature = sig }
   startWork(1,'Checking track length and timing…')
   try {
@@ -484,7 +530,8 @@ async function generate() {
     stage(3,autoSave ? 'Writing the .ass file…' : 'Preparing the preview…')
     rows = completed
     // Keep diagnostics tied to this preview even if replacement fails or is canceled.
-    resultCheck = {stats:validation, info:describeTracks(true), skipped:rejected}
+    resultCheck = {stats:validation, info:describeTracks(true), skipped:rejected, revision}
+    resultProviders = providerConfig
     completed = []
     signature = ''
     dest = ''

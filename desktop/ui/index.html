@@ -28,6 +28,7 @@
       <h1>Réplique</h1>
       <p>Learn languages through cinema.</p>
     </div>
+    <button id="resume" class="link" hidden>Continue <svg><use href="#chevron"/></svg></button>
     <button id="reset" class="link" hidden><svg><use href="#plus"/></svg>Start over</button>
     <button id="settings" class="icon" aria-label="Settings" title="Settings"><svg><use href="#gear"/></svg></button>
   </header>
@@ -36,7 +37,7 @@
     <div id="ready" class="row" hidden>
       <span class="tick"><svg><use href="#check"/></svg></span>
       <div class="grow"><h2 id="readyTitle">Subtitles ready</h2><div class="truncate muted" id="filename"></div></div>
-      <button id="change" class="link">Change subtitles</button>
+      <button id="change" class="link"><svg><use href="#chevron"/></svg>Change subtitles</button>
     </div>
     <div id="sample">
       <div class="row">
@@ -83,7 +84,7 @@
   </section>
 
   <section id="sources" class="page" hidden>
-    <div class="row"><h2 class="grow truncate" id="movie"></h2><button class="link" id="skipped" aria-haspopup="dialog" hidden>Skipped tracks</button><button class="link" id="back">Back to preview</button></div>
+    <div class="row"><button class="link" id="back"><svg><use href="#chevron"/></svg><span>Back</span></button><h2 class="grow truncate" id="movie"></h2><button class="link" id="skipped" aria-haspopup="dialog" hidden>Skipped tracks</button></div>
     <p id="issue" role="status"></p>
     <div class="actions" id="tracks">
       <button id="en" aria-pressed="false"><b>English</b><span class="truncate"></span></button>
@@ -108,7 +109,7 @@
 <dialog id="titles" aria-labelledby="titleHeading">
   <div class="row">
     <h2 class="grow" id="titleHeading">Find subtitles</h2>
-    <button data-close>Close</button>
+    <button id="titleBack">Back</button>
   </div>
   <p id="titleHint" class="muted"></p>
   <form id="catalog">
