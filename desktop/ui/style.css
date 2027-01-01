@@ -65,7 +65,10 @@ header { height:66px; flex:none; margin-right:-4px }
 #sample .icon { background:#ffffff0e; color:#f3f7f7; border-radius:50%; width:30px; height:30px }
 #sample .icon:hover { background:#ffffff28 }
 #sample :focus-visible { outline-color:#a4e5ce }
-#prev svg { transform:rotate(180deg) }
+#prev svg,#back svg,#change svg { transform:rotate(180deg) }
+#back,#change,#resume { gap:2px; white-space:nowrap }
+#back { margin-left:-6px }
+#back svg,#change svg,#resume svg { width:15px; height:15px }
 #lines { flex:1; display:flex; flex-direction:column; justify-content:safe center; gap:7px; min-height:0;
          overflow-y:auto; font-size:34px; line-height:1.3; letter-spacing:-.035em; font-weight:620; user-select:text }
 #lines .row { gap:18px }
@@ -108,6 +111,7 @@ progress { width:100%; height:6px; border:0; border-radius:6px; overflow:hidden 
 #tracks .found b:before { content:"✓"; background:color-mix(in srgb,var(--ink) 11%,var(--paper)); color:var(--ink) }
 button[aria-pressed=true] { border-color:var(--ink); background:color-mix(in srgb,var(--ink) 6%,var(--paper)); color:var(--ink) }
 #issue { font-size:13px; max-height:62px; overflow-y:auto; user-select:text; overflow-wrap:anywhere }
+#sources:has(#embedded:not([hidden])) #issue { max-height:37px }
 #trackTitle { font-weight:600 }
 dialog { color:var(--fg); background:var(--paper); border:1px solid var(--line); border-radius:16px;
          padding:20px; width:min(465px,94%); max-height:93vh; overflow-y:auto; box-shadow:0 14px 44px #111a2040 }
@@ -117,6 +121,8 @@ p { overflow-wrap:anywhere }
 dialog .error { user-select:text }
 dialog .wide { width:100% }
 #titles { padding:16px 20px }
+#titles > .row:first-child { position:sticky; top:-1px; background:var(--paper); box-shadow:0 -20px var(--paper) }
+#titles:has(#episodeForm:not([hidden])) :is(#titleHint, #catalog) { display:none }
 #titleHint { margin-top:8px }
 #catalogStatus:not(:empty) { margin-top:10px; font-size:13px; overflow-wrap:anywhere }
 #titleResults { display:grid; gap:7px; margin-block:10px }
@@ -193,7 +199,9 @@ summary { color:var(--ink); font-weight:580; cursor:pointer; padding:4px 0 }
   #home .actions button { font-size:14px; gap:6px }
   #titles { padding:12px 14px }
   #sources > .row:last-child .link { padding-inline:1px }
-  #sources { gap:8px }
+  #sources { gap:7px }
+  #tracks button { padding:8px }
+  #sources #embedded :is(select,button) { padding-block:7px }
   #sample { padding-inline:15px }
   #sample #lines .row { gap:10px }
   .result #sample { padding:9px 15px; height:clamp(155px,calc(100vh - 260px),400px) }

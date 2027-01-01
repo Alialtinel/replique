@@ -43,6 +43,12 @@ Version 0.4.2 moves the existing WebView profile to %LOCALAPPDATA%/org.replique.
 3. With both tracks available, Réplique checks timing, matches the dialogue and saves **Movie.en-fr.ass** beside the video. It reuses an identical file or adds a version number to avoid overwriting changes. The gear also lets you choose a location each time.
 4. Select **Open in VLC** to play the video with the saved file. Réplique only previews subtitle text. The video is never written to.
 
+### Going back
+
+Réplique skips the title and track choices when it finds a reliable pair automatically. If you need to choose an episode, **Back** returns to the search results. From the track list, **Back** returns to the start screen and **Continue** restores your selections. Use **Retry search** to repeat an unsuccessful lookup.
+
+After generation, **Change subtitles** reopens the track list. **Back to result** keeps your current line, edits, timestamps and saved copy, even if you tried a different release. Your replacement tracks remain available in the list until you decide to generate again. Réplique asks before replacing an unsaved preview and keeps it if generation fails. These shortcuts work within the current window. Use **Start over** to begin a fresh search for the same video.
+
 ### Without a video
 
 Select **Without a video**, enter a movie title (optionally followed by the year), paste an IMDb title link or ID, or paste a TMDB movie or series link. Choose the correct year in the results. For a series, choose the season and episode. An individual episode link already identifies the episode. Selecting a result starts the search for both languages. If only one track is available, import another release or choose translation.

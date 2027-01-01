@@ -15,31 +15,42 @@ function resetResults() {
   titleRequest++
   pendingSeries = null
   $('episodeForm').hidden = true
+  $('titleResults').hidden = false
   $('findTitle').disabled = false
   $('titleResults').replaceChildren()
   catalogMessage('')
 }
-function openTitles(query = '', hint = '') {
-  resetResults()
-  $('titleText').value = query
-  const episode = nameOf(video).match(/(?:^|[\s._-])s(\d+)e(\d+)(?:[\s._-]|$)/i)
-  $('season').value = episode?.[1] ?? ''
-  $('episode').value = episode?.[2] ?? ''
+function openTitles(query = '', hint = '', resume = false) {
+  const returning = resume && val('titleText').trim()
+  if (!returning) {
+    resetResults()
+    $('titleText').value = query
+    const episode = nameOf(video).match(/(?:^|[\s._-])s(\d+)e(\d+)(?:[\s._-]|$)/i)
+    $('season').value = titleChoice?.season ?? episode?.[1] ?? ''
+    $('episode').value = titleChoice?.episode ?? episode?.[2] ?? ''
+  }
   $('titleHeading').textContent = video ? 'Identify video' : 'Without a video'
   $('titleHint').textContent = hint || (video
     ? 'Select the movie or episode for this file. Réplique remembers the choice on this PC.'
     : 'Find English and French subtitles for a streaming player. Timing may vary by edition.')
   $('titles').showModal()
   $('titles').scrollTop = 0
-  if (query) searchTitles()
+  if (query && !returning) searchTitles()
 }
 
 async function selectTitle(t) {
+  if (titleChoice?.id === t.id && titleChoice.kind === t.kind &&
+      (t.kind !== 'series' || (titleChoice.season === t.season && titleChoice.episode === t.episode))) {
+    $('titles').close()
+    showSources(selected)
+    return
+  }
   // Preserve any manually imported or individually chosen releases on retry.
   // Never mix an automatic release from a previous choice into the new search.
   const replace = ['en','fr'].filter(k => sources[k].length && !manualTracks.has(k))
   if (replace.length && !await ask('Replace automatic tracks?',
     'Search again for '+replace.map(k=>langs[k]).join(' and ')+'. Your imported files will stay selected.', 'Search again')) return
+  if (!await canRestart()) return
   for (const k of replace) {
     sources[k] = []
     names[k] = ''
@@ -79,12 +90,13 @@ function titleCard(t) {
   b.append(cover,name,document.createTextNode('›'))
   b.onclick = () => {
     if (t.kind !== 'series') return selectTitle(t)
-    pendingSeries = t
+    pendingSeries = {title:t, button:b}
     $('seriesName').textContent = t.title
     $('episodeForm').hidden = false
-    $('titleResults').replaceChildren()
-    catalogMessage('Choose an episode or search again.')
-    $('season').focus()
+    $('titleResults').hidden = true
+    catalogMessage('Choose an episode or go back to the titles.')
+    $('titles').scrollTop = 0
+    $('season').focus({preventScroll:true})
   }
   return b
 }
@@ -115,15 +127,41 @@ async function searchTitles() {
   }
 }
 
-$('titles').onclose = resetResults
+// Keep this job's catalog in the dialog. Back, including Escape, returns to
+// the choices already loaded. Late requests cannot fill a closed dialog.
+function returnToTitles() {
+  if (!pendingSeries) return false
+  const {button} = pendingSeries
+  pendingSeries = null
+  $('episodeForm').hidden = true
+  $('titleResults').hidden = false
+  catalogMessage('Choose a title to download subtitles. Downloads use your quota.')
+  if ($('titles').open) button.focus()
+  return true
+}
+on('titleBack', () => { if (!returnToTitles()) $('titles').close() })
+$('titles').oncancel = e => { if (returnToTitles()) e.preventDefault() }
+$('titles').onclose = () => {
+  titleRequest++
+  if ($('findTitle').disabled) catalogMessage('Choose Search to try again.')
+  $('findTitle').disabled = false
+  returnToTitles()
+}
 $('titleText').oninput = resetResults
 $('catalog').onsubmit = e => { e.preventDefault(); searchTitles() }
 $('episodeForm').onsubmit = e => {
   e.preventDefault()
-  if (pendingSeries) selectTitle({...pendingSeries,season:$('season').valueAsNumber,episode:$('episode').valueAsNumber})
+  if (pendingSeries) selectTitle({...pendingSeries.title,season:$('season').valueAsNumber,episode:$('episode').valueAsNumber})
 }
-on('stream', () => openTitles())
-on('chooseTitle', () => openTitles(titleChoice?.title || val('query')))
+on('stream', async () => {
+  if (video) {
+    if (!await canLeave()) return
+    clearVideo()
+    showPreview()
+  }
+  openTitles('', '', true)
+})
+on('chooseTitle', () => openTitles(titleChoice?.title || val('query'), '', true))
 on('titleImport', () => {
   $('titles').close()
   showSources(missing())
