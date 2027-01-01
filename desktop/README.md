@@ -141,3 +141,15 @@ Generate subtitles without a video to choose a file format, or select **Save as�
 All formats use the current reviewed dialogue, French above English. SRT and WebVTT keep millisecond timestamps. ASS rounds to centiseconds. The preview keeps showing matches even when the saved copy is plain.
 
 Use **Show in folder** to find the most recent copy, then import it in a player that supports external subtitles. Réplique does not upload the file or control the streaming service. With a local video, **Open in VLC** uses the most recently saved copy.
+
+### Sync without a video
+
+If your streaming edition has a different introduction or playback speed, choose **Sync…** in the save dialog or beside the preview time. Both languages move together. Réplique cannot see the stream, so use the elapsed time in your player.
+
+- **Delay and frame rate** moves subtitles later for positive delays and earlier for negative delays. Enter `12` for a 12-second introduction or use the 0.1-second buttons. For a speed difference, select the original subtitle rate followed by the player rate. The conversion runs before the delay. The 23.976 fps option uses 24,000/1,001.
+- **Match one line** sets a delay. Choose the line and enter when speech begins, such as `1:05` or `0:01:05.250`.
+- **Match two lines** corrects steady drift as well. Choose two lines far apart in playback order, then enter both start times. If scenes were added or cut, try subtitles from the matching release.
+
+Select **Preview line** to compare original and adjusted times anywhere in the movie. Search in either language or by line number. Each method starts from the original generated timing. A cue starting before zero, ending beyond 100 hours or losing its duration prevents applying the change.
+
+Choose **Apply timing** to keep the adjustment in this preview, then save a new file. **Reset timing** followed by **Apply timing** restores the original timestamps. Switching timings keeps reviewed text and links, requires no new provider calls and leaves previous exports unchanged.

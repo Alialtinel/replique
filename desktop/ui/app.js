@@ -107,6 +107,8 @@ function showPreview() {
   $('copy').hidden = !dest
   $('flag').hidden = !rows.some(r => r.flagged || r.missing)
   if (result) {
+    $('syncOpen').hidden = $('syncExport').hidden = !!video
+    $('syncOpen').textContent = $('syncExport').textContent = resultCheck.sync?.changed ? 'Synced…' : 'Sync…'
     const stats = resultCheck.stats
     const limited = stats?.short || stats?.limited
     $('quality').classList.toggle('warning', !!limited)
@@ -115,7 +117,8 @@ function showPreview() {
   }
   preview(index)
 }
-const clock = t => new Date(t).toISOString().slice(11,19)
+const clock = t => [Math.floor(t/3600000), Math.floor(t/60000)%60, Math.floor(t/1000)%60]
+  .map(n => String(n).padStart(2,'0')).join(':')
 function fitText() {
   const box = $('lines')
   if (!box.clientHeight) return
@@ -209,6 +212,7 @@ function showCheck(report) {
       timing.push(corrections.length ? 'French timing adjusted ('+corrections.join(', ')+'). English timestamps preserved.' : 'No timing adjustment needed.')
     }
   }
+  if (report.sync?.changed) timing.push('Stream timing adjusted separately for both languages.')
   $('timingInfo').textContent = timing.join(' ')
   const evidence = []
   if (video) evidence.push(duration >= 90000 ? 'Video duration checked ('+clock(duration)+').' :

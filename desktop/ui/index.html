@@ -8,6 +8,7 @@
   <script defer src="app.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="titles.js"></script>
+  <script defer src="sync.js"></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -57,7 +58,11 @@
       <div class="row center muted"><span>Drop a video or subtitles here</span><span>·</span><button id="manual" class="link">Import .srt files</button></div>
     </div>
     <div id="output" hidden>
-      <div class="row"><small id="time" class="grow"></small><button id="flag" class="link" hidden>Next flagged</button><button id="edit" class="link">Review</button></div>
+      <div class="row">
+        <small id="time"></small>
+        <div class="grow"><button id="syncOpen" class="link" hidden aria-haspopup="dialog">Sync…</button></div>
+        <button id="flag" class="link" hidden>Next flagged</button><button id="edit" class="link">Review</button>
+      </div>
       <div class="actions">
         <button id="play" class="primary"><svg><use href="#triangle"/></svg>Open in VLC</button>
         <button id="save" class="primary" aria-haspopup="dialog">Save as…</button>
@@ -135,7 +140,10 @@
 </dialog>
 
 <dialog id="exportDialog" aria-labelledby="exportTitle">
-  <h2 id="exportTitle">Save bilingual subtitles</h2>
+  <div class="row">
+    <h2 class="grow" id="exportTitle">Save bilingual subtitles</h2>
+    <button class="link" id="syncExport" aria-haspopup="dialog" hidden>Sync…</button>
+  </div>
   <label for="exportFormat">File format</label>
   <select id="exportFormat" aria-describedby="exportHint" autofocus>
     <option value="srt">SRT · Most players</option>
@@ -149,6 +157,62 @@
     <button data-close>Cancel</button>
     <button id="exportConfirm" class="primary">Save .srt…</button>
   </div>
+</dialog>
+
+<dialog id="syncDialog" aria-labelledby="syncTitle">
+  <div class="row">
+    <h2 class="grow" id="syncTitle">Sync both languages</h2>
+    <button class="link" id="syncReset">Reset timing</button>
+  </div>
+  <select id="syncMode" aria-label="Timing method" autofocus>
+    <option value="manual">Delay and frame rate</option>
+    <option value="one">Match one line · delay</option>
+    <option value="two">Match two lines · delay and drift</option>
+  </select>
+  <div id="syncManual">
+    <div class="row">
+      <label class="grow" for="syncDelay">Delay (s)</label>
+      <button id="syncEarlier" aria-label="100 milliseconds earlier">−0.1</button>
+      <input id="syncDelay" type="text" inputmode="decimal" value="0" maxlength="12">
+      <button id="syncLater" aria-label="100 milliseconds later">+0.1</button>
+    </div>
+    <div class="row">
+      <label for="syncRate">Subtitle → player</label>
+      <select id="syncRate" class="grow">
+        <option value="same">Same frame rate</option>
+        <option value="ntsc-pal">23.976 → 25 fps</option>
+        <option value="pal-ntsc">25 → 23.976 fps</option>
+        <option value="film-pal">24 → 25 fps</option>
+        <option value="pal-film">25 → 24 fps</option>
+      </select>
+    </div>
+    <small>A positive delay shows subtitles later.</small>
+  </div>
+  <div id="syncAnchors" hidden>
+    <div class="row"><strong class="grow">Dialogue</strong><strong>Starts in player</strong></div>
+    <div class="row">
+      <button class="grow" id="syncFirst" aria-haspopup="dialog"></button>
+      <input id="syncFirstTime" aria-label="First line in player" placeholder="0:00:00.000" maxlength="12">
+    </div>
+    <div class="row" id="syncSecondRow">
+      <button class="grow" id="syncSecond" aria-haspopup="dialog"></button>
+      <input id="syncSecondTime" aria-label="Second line in player" placeholder="0:00:00.000" maxlength="12">
+    </div>
+    <small id="syncTip"></small>
+  </div>
+  <div id="syncPreview">
+    <button id="syncInspect" class="link" aria-haspopup="dialog"></button>
+    <div class="row"><span class="grow">Original</span><span id="syncBefore"></span></div>
+    <div class="row"><strong class="grow">Adjusted</strong><strong id="syncAfter" aria-live="polite"></strong></div>
+  </div>
+  <p id="syncError" role="alert" class="error"></p>
+  <div class="actions"><button data-close>Cancel</button><button id="syncApply" class="primary">Apply timing</button></div>
+</dialog>
+
+<dialog id="syncPicker" aria-labelledby="syncPickerTitle">
+  <div class="row"><h2 class="grow" id="syncPickerTitle">Choose a line</h2><button data-close>Cancel</button></div>
+  <input id="syncSearch" type="search" aria-label="Search dialogue or line number" placeholder="English, French or line number" autofocus>
+  <div id="syncChoices"></div>
 </dialog>
 
 <dialog id="trackCheck" aria-labelledby="qualityTitle">
