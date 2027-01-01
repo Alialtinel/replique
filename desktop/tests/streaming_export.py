@@ -16,6 +16,7 @@ window.__TAURI__ = {
     const fr = {...en, text:'Attends.'}
     switch (op) {
       case 'media': return []
+      case 'audio_sync': return {status:'short'}
       case 'auto': return {title:'Example', duration:600000,
         en:{name:'Example.en.srt', cues:[en]}, fr:{name:'Example.fr.srt', cues:[fr]}}
       case 'pick': return 'Example.'+data.kind+'.srt'

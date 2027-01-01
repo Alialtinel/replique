@@ -91,7 +91,15 @@ Réplique checks automatic candidates and existing cache entries before use. It 
 
 Réplique estimates a global delay within three minutes and tests common 23.976, 24 and 25 fps conversions against the English timeline. It samples dialogue across the film, compares vocabulary translation and repeated name matches with distant dialogue, and rejects weak matches. These are local heuristics. The name count includes capitalized words that may be ordinary nouns. A short clip with fewer than 12 cues on either side has limited validation. With only one language, cross-language validation is unavailable.
 
-Corrections apply to French in memory. The English track remains the timing reference. The app cannot verify lip sync against audio, correct arbitrary edits in different cuts, or determine which file is wrong from a mismatch alone. When two automatic candidates disagree, Réplique keeps the first accepted track and searches for another release in the other language. Choose an alternate English release manually if necessary. Manual imports are checked at generation.
+French is paired to the English timestamps in memory. When two automatic candidates disagree, Réplique keeps the first accepted track and searches for another release in the other language. Choose an alternate English release manually if necessary. Manual imports are checked at generation.
+
+### Automatic audio timing
+
+With a local video, Réplique checks the shared subtitle timeline against the first audio track before matching. FFmpeg decodes eight evenly spaced samples of up to 45 seconds each in memory. A local WebRTC detector marks speech every 10 ms. Rust compares speech and silence with the subtitle intervals across shifts up to 30 seconds in either direction and common 23.976, 24 and 25 fps conversions. No speech transcription, Python installation or network service is needed for this step.
+
+The two halves must agree on the rate and each estimate must be within half a second of the overall delay. Small shifts up to 200 ms at the original rate are left alone. A change applies to both languages on the finished preview and all exports. **Audio synced** shows the adjustment. **Synced… → Reset timing → Apply timing** restores the original paired timeline. Save a new copy after changing timing. Source files and previous exports stay untouched.
+
+**Check audio** means the app kept the paired timing. See the track report for weak or ambiguous speech, conflicting offsets, out-of-range cues or unavailable audio. Videos under two minutes and tracks under 24 cues skip the check. Music, dubbing and alternative cuts can mislead speech detection. Check playback in VLC if unsure. For a cut that changes timing midway, try another release. Sampling cannot verify individual spoken words or repair edits.
 
 The Rust tests exercise synthetic timing shifts, frame-rate changes, sparse and unrelated dialogue, download limits and cache validation. For an offline UI check with Python Playwright and Edge installed, run `python desktop/tests/track_quality.py` from the repository root. The test simulates the Tauri bridge and playback request at both window sizes. It uses no account, downloads or media.
 
@@ -135,6 +143,8 @@ cargo rustc --release --locked -- -C linker=rust-lld.exe -C linker-flavor=ld.lld
 
 For GNU builds copy WebView2Loader.dll from the webview2-com-sys crate's x64 directory beside the executable. To build the test harness use the same command with --tests before the double dash, then run the resulting test executable with the loader beside it.
 
+The desktop build needs a C compiler for the bundled libfvad via [webrtc-vad](https://github.com/kaegi/webrtc-vad). Include [LICENSE-webrtc-vad.txt](LICENSE-webrtc-vad.txt) with the binary.
+
 Optional components are discovered relative to the executable. The local installation is set up with the following separate third-party components. Their own licenses apply. Share the source archive independently of these binaries.
 
 - engine/llama-server.exe with its DLLs from [llama.cpp b13735](https://github.com/ggml-org/llama.cpp/releases/tag/b13735), Windows CPU x64. See engine/LICENSE-llama.txt and LICENSE-LLVM-OpenMP.
@@ -156,7 +166,7 @@ All formats use the current reviewed dialogue, French above English. SRT and Web
 
 Use **Show in folder** to find the most recent copy, then import it in a player that supports external subtitles. Réplique does not upload the file or control the streaming service. With a local video, **Open in VLC** uses the most recently saved copy.
 
-### Sync without a video
+### Manual sync with or without a video
 
 If your streaming edition has a different introduction or playback speed, choose **Sync…** in the save dialog or beside the preview time. Both languages move together. Réplique cannot see the stream, so use the elapsed time in your player.
 

@@ -14,6 +14,7 @@ window.__TAURI__ = {
     const fr = {name:'Example.fr.srt', source:'OpenSubtitles cache', cues:[{text:'Attends'}]}
     switch (op) {
       case 'media': return []
+      case 'audio_sync': return {status:'short'}
       case 'auto': return {title:'Example', duration:600000, en,
         fr:window.mismatch ? null : fr,
         rejected:window.mismatch ? [{lang:'fr', name:'Wrong.srt', source:'OpenSubtitles',

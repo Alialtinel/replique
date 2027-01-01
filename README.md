@@ -18,6 +18,8 @@ cargo run --release --locked --manifest-path desktop/Cargo.toml
 
 Choose **Import .srt files**, load the two tracks in [desktop/examples](desktop/examples), then select **Generate subtitles**. This path works offline without an account.
 
+For local videos, Réplique samples speech to check subtitle delay and playback rate. A supported correction moves both languages together. Open **Synced…** to adjust or reset the timing. See [automatic audio timing](desktop/README.md#automatic-audio-timing) for limitations.
+
 Choose **Without a video** to find both tracks by title, IMDb link or TMDB link using OpenSubtitles. Save the result and import it in your player. Timing may differ between streaming editions. See the [desktop guide](desktop/README.md) for video identification, file formats and optional translation providers.
 
 To try the same local alignment from the command line, run this from the repository root.
