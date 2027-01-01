@@ -146,6 +146,23 @@ summary { color:var(--ink); font-weight:580; cursor:pointer; padding:4px 0 }
 .scores { gap:6px }
 .scores button { flex:1; padding-inline:4px; font-size:13px }
 .scores input { width:80px; padding:8px }
+#tuning { padding:15px 18px }
+#tuneLines { margin-top:9px; padding:10px 12px; border-radius:10px; background:#172d2b;
+             color:white; font-size:16px; font-weight:600; max-height:114px; overflow:auto;
+             white-space:pre-wrap; overflow-wrap:anywhere; user-select:text }
+#tuneLines small { flex:none; color:#b9c5c4; font-size:11px; letter-spacing:1px }
+#tuneLines .row + .row { margin-top:5px }
+#tuneFields { padding:0; margin:0; border:0; min-width:0 }
+#tuning :is(label,.actions,p) { margin-top:10px }
+#cutoffInfo { display:block; margin-top:4px; font-size:12px }
+#tuneInfo { min-height:1.4em }
+@media(max-width:470px),(max-height:450px) {
+  #tuning { padding:10px 12px }
+  #tuneLines { padding:7px 10px; font-size:14px; max-height:84px; margin-top:6px }
+  #tuning :is(label,.actions,p) { margin-top:6px }
+  #tuning label { margin-bottom:4px }
+  #tuning :is(button,input,select) { padding-block:7px }
+}
 #compareGrouping { margin-top:5px; font-size:13px }
 .readings { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:10px;
             border-radius:9px; background:#142729; color:#6ee7ff; line-height:1.55 }

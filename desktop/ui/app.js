@@ -124,16 +124,8 @@ function fitText() {
     if (box.scrollHeight <= box.clientHeight) break
   }
 }
-function preview(i) {
-  const total = rows.length || samples.length
-  index = (i + total) % total
-  const r = rows[index], chunks = r ? r.chunks : samples[index]
-  const plainCopy = dest && (savedFormat === 'srt' || savedFormat === 'vtt')
-  const heading = plainCopy ? 'Match preview' : 'Subtitle preview'
-  $('badge').textContent = r ? heading+' · '+(index+1)+' / '+total : 'Sample subtitles'
-  $('seek').max = total-1
-  $('seek').value = index
-  $('lines').replaceChildren()
+function renderLines(box, chunks) {
+  box.replaceChildren()
   for (const k of [1,0]) {
     const line = document.createElement('div'), words = document.createElement('div')
     line.className = 'row'
@@ -148,9 +140,20 @@ function preview(i) {
     }
     if (!words.textContent) words.textContent = '—'
     line.append(tag,words)
-    $('lines').append(line)
+    box.append(line)
   }
-  $('lines').scrollTop = 0
+  box.scrollTop = 0
+}
+function preview(i) {
+  const total = rows.length || samples.length
+  index = (i + total) % total
+  const r = rows[index], chunks = r ? r.chunks : samples[index]
+  const plainCopy = dest && (savedFormat === 'srt' || savedFormat === 'vtt')
+  const heading = plainCopy ? 'Match preview' : 'Subtitle preview'
+  $('badge').textContent = r ? heading+' · '+(index+1)+' / '+total : 'Sample subtitles'
+  $('seek').max = total-1
+  $('seek').value = index
+  renderLines($('lines'), chunks)
   fitText()
   if (!r) return
   $('time').textContent = clock(r.start)+' – '+clock(r.end)
@@ -466,6 +469,7 @@ async function generate() {
         if (!await call('check',{...checker,...context,row})) {
           result = await call('review',row)
           result.flagged = true
+          result.failedCheck = true
         } else if (local) {
           result = (await call('match_local',{...settings,rows:[row]}))[0]
         } else {
@@ -592,6 +596,7 @@ on('apply',async () => {
     const updated = await call('review',{start:r.start,end:r.end,en:val('editEn'),fr:val('editFr'),groups})
     if (updated.count !== groups.length) throw new Error('Check for repeated, overlapping or missing words.')
     if (JSON.stringify(updated.chunks) !== JSON.stringify(r.chunks)) {
+      updated.reviewed = true
       rows[index] = updated
       dest = ''
     }

@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="style.css">
   <script defer src="app.js"></script>
   <script defer src="settings.js"></script>
+  <script defer src="matching.js"></script>
   <script defer src="titles.js"></script>
 </head>
 <body>
@@ -171,6 +172,7 @@
     <option value="dictionary">Dictionary &amp; phrase rules</option>
     <option value="llm">Language model (LLM)</option>
   </select>
+  <button id="tune" class="wide" hidden aria-haspopup="dialog">Preview score and grouping</button>
   <div id="modelSettings">
     <label for="minScore">Minimum match score <small>Custom</small></label>
     <div class="row scores">
@@ -210,6 +212,27 @@
     <p class="muted">With both tracks, local matching needs no provider. Hosted models receive dialogue and may charge per request. Provider keys stay in this window only.</p>
     <div id="providers"></div>
   </details>
+</dialog>
+
+<dialog id="tuning" aria-labelledby="tuneTitle">
+  <div class="row"><h2 class="grow" id="tuneTitle">Local matching</h2><small id="tuneCount"></small></div>
+  <div id="tuneLines" aria-live="polite" tabindex="0"></div>
+  <fieldset id="tuneFields">
+    <label for="tuneScore">Minimum match score <small>Custom</small></label>
+    <div class="row scores">
+      <button data-cutoff="0.70">Broader · 0.70</button>
+      <button data-cutoff="0.80">Stricter · 0.80</button>
+      <input id="tuneScore" type="number" min="0" max="1" step="0.01" required aria-describedby="cutoffInfo">
+    </div>
+    <small id="cutoffInfo">The score sets a cutoff. It does not measure accuracy.</small>
+    <label for="tuneGrouping">Learning preference</label>
+    <select id="tuneGrouping"></select>
+  </fieldset>
+  <p class="muted" id="tuneInfo" role="status"></p>
+  <div class="actions">
+    <button data-close>Cancel</button>
+    <button id="tuneApply" class="primary">Apply to subtitles</button>
+  </div>
 </dialog>
 
 <dialog id="online" aria-labelledby="onlineTitle">

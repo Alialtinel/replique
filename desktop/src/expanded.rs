@@ -808,13 +808,44 @@ fn matches(a: &[String], b: &[String], cut: f32) -> Vec<Group> {
 mod grouping;
 #[path = "rescore.rs"]
 mod rescore;
-fn align(r: &V, min_score: f64, mode: grouping::Mode) -> V {
+// Only the two token lists determine the candidate features. Keep one preview
+// in memory, never a full movie. Timing, punctuation, selection and grouping
+// always come from the current request, just as in a regular batch.
+struct PreviewCandidates {
+    words: [Vec<String>; 2],
+    base: Vec<Group>,
+    choices: Vec<(Group, Vec<f32>)>,
+}
+
+fn align(r: &V, min_score: f64, mode: grouping::Mode, preview: bool) -> V {
     let text = [r["en"].as_str().unwrap(), r["fr"].as_str().unwrap_or("")];
     let lines = text.map(split);
-    // The initial lexical filter is independent of the final model score.
-    let g = matches(&lines[0].words, &lines[1].words, 0.07);
-    let choices = rescore::candidates(&lines[0].words, &lines[1].words, &g);
-    let g = rescore::pick(&choices, g, min_score);
+    let prepare = || {
+        let base = matches(&lines[0].words, &lines[1].words, 0.07);
+        let choices = rescore::candidates(&lines[0].words, &lines[1].words, &base);
+        (base, choices)
+    };
+    let g = if preview && text.iter().all(|s| s.len() < 10000) {
+        static CACHE: std::sync::Mutex<Option<PreviewCandidates>> = std::sync::Mutex::new(None);
+        let mut cache = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(old) = cache.as_ref() {
+            if (0..2).any(|i| old.words[i] != lines[i].words) {
+                *cache = None;
+            }
+        }
+        let cached = cache.get_or_insert_with(|| {
+            let (base, choices) = prepare();
+            PreviewCandidates {
+                words: lines.each_ref().map(|l| l.words.clone()),
+                base,
+                choices,
+            }
+        });
+        rescore::pick(&cached.choices, cached.base.clone(), min_score)
+    } else {
+        let (base, choices) = prepare();
+        rescore::pick(&choices, base, min_score)
+    };
     let (g, chunks) = grouping::render(mode, &lines, text, g);
     json!({"start":r["start"],"end":r["end"],"chunks":chunks,"count":g.len(),"flagged":g.is_empty(),"missing":text[1].is_empty()})
 }
@@ -836,7 +867,12 @@ pub fn batch(v: &V) -> crate::Result<V> {
         if r["en"].as_str().is_none_or(|t| t.trim().is_empty()) {
             return Err("Missing English text".into());
         }
-        out.push(align(r, min_score, mode))
+        out.push(align(
+            r,
+            min_score,
+            mode,
+            rows.len() == 1 && v["preview"] == true,
+        ))
     }
     Ok(V::Array(out))
 }
@@ -844,9 +880,44 @@ pub fn batch(v: &V) -> crate::Result<V> {
 fn phrase_pair() {
     let r = json!({"en":"Thank you.","fr":"Merci."});
     for min_score in [0.70, 0.75, 0.80] {
-        let result = align(&r, min_score, grouping::Mode::Model);
+        let result = align(&r, min_score, grouping::Mode::Model, false);
         assert_eq!(result["count"], 1);
         assert_eq!(result["chunks"][0][0][1], result["chunks"][1][0][1]);
+    }
+}
+
+#[test]
+fn preview_reuses_only_compatible_candidates_and_matches_ass() {
+    for (i, (en, fr)) in [
+        (
+            "I don't feel like going out tonight.",
+            "Je n'ai pas envie de sortir ce soir.",
+        ),
+        (
+            "I don’t feel like going out tonight!",
+            "Je n’ai pas envie de sortir ce soir !",
+        ),
+        ("I miss you.", "Tu me manques."),
+        ("I miss you.", "Vous me manquez."),
+        ("Thank you.", "Merci."),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for mode in ["model", "grammar", "expressions"] {
+            for cutoff in [0.80, 0.70, 0.64, 1.0] {
+                let mut v = json!({"minScore":cutoff, "grouping":mode,
+                    "rows":[{"start":i*1000,"end":i*1000+950,"en":en,"fr":fr}]});
+                let regular = batch(&v).unwrap();
+                v["preview"] = json!(true);
+                let preview = batch(&v).unwrap();
+                assert_eq!(preview, regular);
+                assert_eq!(
+                    crate::subs::ass(preview.as_array().unwrap()).unwrap(),
+                    crate::subs::ass(regular.as_array().unwrap()).unwrap()
+                );
+            }
+        }
     }
 }
 
