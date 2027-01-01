@@ -10,13 +10,21 @@ Réplique makes reusable English and French subtitles for VLC and players that s
 - **Dictionary & phrase rules** uses fixed expressions and unambiguous word pairs.
 - **Language model (LLM)** asks the configured provider to check each subtitle, propose links and verify them. This can take hours for a full movie.
 
-Open the gear to change the method, score or learning preference. To apply a change to an existing result, choose **Change subtitles** then **Generate subtitles**. Changing any active matching setting starts a new run if you stopped partway through generation.
+Open the gear to change the method, score or learning preference. Switching methods requires a new run through **Change subtitles** and **Generate subtitles**. Changing an active matching setting during a paused generation starts a new run.
+
+### Preview score and grouping
+
+From a finished **Local alignment model** result, select a line, open **Settings** and choose **Preview score and grouping**. Try 0.70, 0.80 or a custom cutoff and switch the learning preference. The preview runs locally on the displayed dialogue. Rust keeps one line’s tokens and candidate features in memory so you can compare settings without repeating candidate generation.
+
+**Cancel** discards the trial settings. **Apply to subtitles** updates the current result in memory, keeping timing, manual edits, lines with missing text and translations that failed review. It reuses the previewed line and matches the remaining eligible lines locally. It never repeats retrieval or translation. If colors changed, choose **Save as…** to create another file. The original export stays intact.
+
+Run `python desktop/tests/matching.py` from the repository root with Playwright and Edge to check both window sizes in light and dark mode. This offline test uses simulated Tauri replies. The Rust tests compare live preview chunks and ASS output with normal local generation.
 
 The local model is in src/expanded.rs and src/rescore.rs. Data and training details are in ATTRIBUTION.md. To try a rebuilt version beside an existing installation, copy the built binary there under a new filename. Keep the original executable and media components.
 
 ### Learning preference
 
-Under **Local alignment model**, **Model default** preserves the original matching behavior. Open **Compare the two readings** to see how the two optional settings color the same dialogue. The app remembers the grouping choice in this WebView profile. Review edits the generated groups directly. Changing the preference leaves existing previews and saved files untouched until you generate again.
+Under **Local alignment model**, **Model default** preserves the original matching behavior. Before generation, open **Compare the two readings** to see how the two optional settings color the same dialogue. The app remembers the grouping choice in this WebView profile. Review edits the generated groups directly.
 
 | Grammatical detail | Natural expressions |
 | --- | --- |

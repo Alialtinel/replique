@@ -50,7 +50,10 @@ $('grouping').onchange = () => {
 function updateSettings() {
   const {method,minScore,grouping} = currentSettings()
   $('method').disabled = method === 'plain'
-  $('modelSettings').hidden = method !== 'model'
+  const live = rows.length && savedSettings && !$('previewPage').hidden && method === 'model'
+    && JSON.parse(savedSettings).method === 'model'
+  $('tune').hidden = !live
+  $('modelSettings').hidden = method !== 'model' || live
   $('m1').parentNode.hidden = method !== 'llm'
   $('m2').parentNode.hidden = method === 'plain'
   for (const b of document.querySelectorAll('[data-score]')) {
@@ -72,6 +75,7 @@ for (const b of document.querySelectorAll('[data-score]')) {
 }
 $('method').onchange = $('minScore').oninput = updateSettings
 on('settings', () => {
+  updateSettings()
   $('config').showModal()
   $('config').scrollTop = 0
 })
