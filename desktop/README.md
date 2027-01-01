@@ -2,7 +2,7 @@
 
 *Learn languages through cinema.*
 
-Réplique makes reusable English and French ASS subtitles for VLC. It runs on Windows x64. The Tauri 2 executable uses its own Windows WebView2 window. Keep WebView2Loader.dll beside the executable. No browser tab or web server is needed for the interface.
+Réplique makes reusable English and French subtitles for VLC and players that support subtitle imports. It runs on Windows x64. The Tauri 2 executable uses its own Windows WebView2 window. Keep WebView2Loader.dll beside the executable. No browser tab or web server is needed for the interface.
 
 ## Matching method
 
@@ -43,6 +43,20 @@ Version 0.4.2 moves the existing WebView profile to %LOCALAPPDATA%/org.replique.
 3. With both tracks available, Réplique checks timing, matches the dialogue and saves **Movie.en-fr.ass** beside the video. It reuses an identical file or adds a version number to avoid overwriting changes. The gear also lets you choose a location each time.
 4. Select **Open in VLC** to play the video with the saved file. Réplique only previews subtitle text. The video is never written to.
 
+### Without a video
+
+Select **Without a video**, enter a movie title (optionally followed by the year), paste an IMDb title link or ID, or paste a TMDB movie or series link. Choose the correct year in the results. For a series, choose the season and episode. An individual episode link already identifies the episode. Selecting a result starts the search for both languages. If only one track is available, import another release or choose translation.
+
+For an offline workflow, select **Import .srt files**, load both languages and select **Generate subtitles**. The two tracks in the examples folder are suitable for practice. No API key, streaming account or video file is required for this path.
+
+Réplique checks that the two tracks line up. Different introductions, cuts or playback speeds can still shift the timing in the streaming player. Import the file in the player and check the first spoken line and a later scene.
+
+### Identify a video
+
+Drop a video as usual. If multiple titles are plausible or the search finds no eligible release, choose a title from the catalog. You can reopen **Find by title** or **Change title** from the track list. A selection applies to both languages and preserves manually imported tracks. After a successful download Réplique remembers the selection for a local file by its fingerprint in the subtitle cache. A new selection replaces that association. A search without a video creates no file association.
+
+The [OpenSubtitles API](https://ai.opensubtitles.com/api-docs) receives title words or an extracted numeric ID. Réplique does not visit the pasted link. Available thumbnails load from the OpenSubtitles image host without account headers. Searching the catalog requires the saved API key. Downloading releases uses quota.
+
 ### When a track is missing
 
 The available track stays loaded. Select the missing language, then import an SRT, pick an embedded track, search other releases or retry automatic search. If you only have one track, you can explicitly request translation. This can take hours. Use **Pause** and **Resume generation** in the same window with the same settings. Closing discards unfinished work.
@@ -51,7 +65,7 @@ The available track stays loaded. Select the missing language, then import an SR
 
 **Change subtitles** lets you replace either track before regenerating. Local matching flags English lines without timed French text. **Review** lets you correct a line or link manually. Each row pairs one English expression with one French expression. Separate fragments with a vertical bar, for example **not** paired with **ne|pas**. Each fragment must occur uniquely and match the case and accents of the text. Clear a field to remove a link, then save the edited result under a fresh filename.
 
-To generate without a video, choose **Use .srt files**, import both tracks and choose **Generate subtitles**. You can try the two SRTs in the examples folder.
+To try a different release, use **Change subtitles** and **Search other releases**.
 
 ## Release validation and synchronization
 

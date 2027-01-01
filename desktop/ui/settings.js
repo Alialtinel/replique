@@ -97,7 +97,7 @@ function accountState(a) {
 }
 async function openAccount(search, retry = false) {
   const ticket = ++request
-  retryOnSave = retry && video && !hasBoth()
+  retryOnSave = retry && (video || titleChoice) && !hasBoth()
   $('lookup').hidden = !search
   $('lang').value = selected
   $('accountError').textContent = $('results').textContent = ''
@@ -132,7 +132,9 @@ async function changeAccount(action) {
     if (ticket !== request) return
     wipeFields()
     accountState(a)
-    if (a.saved && retryOnSave) {
+    if (a.saved && action === 'save' && $('titles').open) {
+      $('online').close()
+    } else if (a.saved && retryOnSave) {
       $('online').close()
       await obtain()
     } else if (a.saved && !$('lookup').hidden && val('query').trim()) await lookup()
@@ -156,7 +158,13 @@ $('lang').onchange = $('query').oninput = invalidateSearch
 $('lookup').onsubmit = e => { e.preventDefault(); lookup() }
 async function lookup() {
   const opt = {query:val('query').trim(),lang:val('lang')}
+  if (titleChoice && opt.query === titleChoice.title) opt.choice = titleChoice
   if (!opt.query || $('find').disabled) return
+  if (!opt.choice && /^(?:tt\d+$|https?:\/\/|(?:www\.|m\.)?(?:imdb\.com|themoviedb\.org)\/)/i.test(opt.query)) {
+    $('online').close()
+    openTitles(opt.query)
+    return
+  }
   const ticket = ++request
   const box = $('results')
   $('find').disabled = true

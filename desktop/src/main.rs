@@ -1,5 +1,6 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 mod acquire;
+mod identify;
 mod fast;
 mod expanded;
 mod local;
@@ -153,6 +154,7 @@ fn api(owner: isize, route: &str, v: V) -> Result<V> {
 
         "/account" => vault::manage(&v),
         "/auto" => acquire::obtain(&v),
+        "/titles" => identify::find(v["query"].as_str().unwrap_or(""), &vault::account()?),
         "/match_local" => match v["method"].as_str() {
             Some("model") => expanded::batch(&v),
             Some("dictionary") => fast::batch(&v),
@@ -160,7 +162,7 @@ fn api(owner: isize, route: &str, v: V) -> Result<V> {
         },
         "/search" => {
             let mut a = vault::account()?;
-            for k in ["file", "query", "lang"] {
+            for k in ["file", "query", "lang", "choice"] {
                 a[k] = v[k].clone()
             }
             if a["file"].is_u64() {
