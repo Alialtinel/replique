@@ -195,6 +195,16 @@ fn api(owner: isize, route: &str, mut v: V) -> Result<V> {
             format.save_copy(Path::new(&dest), &data)?;
             Ok(json!(dest))
         }
+        "/open_subtitle" => {
+            if !output::saved_subtitle(Path::new(path)) {
+                return Err("File moved or missing. Choose the video or import the tracks again.".into());
+            }
+            Command::new(PathBuf::from(std::env::var_os("SystemRoot").unwrap()).join("System32/notepad.exe"))
+                .arg(path)
+                .spawn()
+                .map_err(|_| "Cannot open Notepad. Use Show in folder instead.")?;
+            Ok(V::Null)
+        }
         "/reveal" => {
             let file = Path::new(path);
             if !output::saved_subtitle(file) {
