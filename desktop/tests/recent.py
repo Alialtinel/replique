@@ -10,7 +10,14 @@ with sync_playwright() as pw:
         p.click('#recent')
         assert 'No saved' in p.inner_text('#recentList')
         p.click('#recents [data-close]')
-        p.evaluate('''() => {
+        p.evaluate('''async () => {
+          load('en',[{}],'old.srt','Imported','old.srt')
+          try { load('en',[],'bad.srt','Imported','bad.srt') } catch {}
+          if (inputPaths.en !== 'old.srt') throw Error('Lost valid path')
+          $('remove').click()
+          await Promise.resolve()
+          if (inputPaths.en) throw Error('Stale path')
+          showPreview()
           for (const cut of ['short','extended','stream']) {
             video = cut === 'stream' ? '' : cut+'.mp4'
             titleChoice = {title:'Same', year:2000}

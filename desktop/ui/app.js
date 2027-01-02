@@ -264,8 +264,8 @@ on('replace', () => { $('trackCheck').close(); $('change').click() })
 
 // A track is replaced only once the requested file has been read successfully.
 function load(lang, cues, name, origin, path = '') {
-  inputPaths[lang] = path
   if (!cues?.length) throw new Error('The subtitle track is empty.')
+  inputPaths[lang] = path
   sources[lang] = cues
   names[lang] = name
   origins[lang] = origin
@@ -329,6 +329,7 @@ on('back', showPreview)
 on('remove', async () => {
   if (!await canRestart()) return
   manualTracks.delete(selected)
+  delete inputPaths[selected]
   sources[selected] = []
   names[selected] = ''
   clearProgress()
