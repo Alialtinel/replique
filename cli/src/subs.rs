@@ -244,7 +244,7 @@ pub fn paint(row: &V, model: &V) -> Result<V> {
     });
     Ok(json!({"start":row["start"],"end":row["end"],"chunks":chunks,"count":count}))
 }
-fn stamp(n: u64) -> String {
+pub(crate) fn stamp(n: u64) -> String {
     let n = (n + 5) / 10;
     format!(
         "{}:{:02}:{:02}.{:02}",
@@ -254,8 +254,8 @@ fn stamp(n: u64) -> String {
         n % 100
     )
 }
-pub fn ass(rows: &[V]) -> Result<String> {
-    let mut out=String::from("\u{feff}[Script Info]
+pub(crate) fn ass_header(style: &str) -> String {
+    format!("\u{feff}[Script Info]
 Title: Réplique
 ScriptType: v4.00+
 PlayResX: 1920
@@ -265,11 +265,25 @@ WrapStyle: 0
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Pair,Arial,57,&H00FFFFFF,&H00FFFFFF,&H00100C09,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,2,80,80,58,1
+{style}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
-");
+")
+}
+
+pub(crate) fn ass_text(p: &V) -> Result<String> {
+    Ok(p[0]
+        .as_str()
+        .ok_or("Invalid text")?
+        .replace('\\', "＼")
+        .replace('{', "｛")
+        .replace('}', "｝")
+        .replace(['\n', '\r'], " "))
+}
+
+pub fn ass(rows: &[V]) -> Result<String> {
+    let mut out = ass_header("Style: Pair,Arial,57,&H00FFFFFF,&H00FFFFFF,&H00100C09,&H80000000,-1,0,0,0,100,100,0,0,1,3,1,2,80,80,58,1");
     for r in rows {
         let a = r["start"].as_u64().ok_or("Missing start")?;
         let b = r["end"].as_u64().ok_or("Missing end")?.max(a + 10);
@@ -283,13 +297,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
                 if COLORS.contains(&c) {
                     out += &format!("{{\\1c&H{}{}{}&}}", &c[5..7], &c[3..5], &c[1..3])
                 }
-                out += &p[0]
-                    .as_str()
-                    .ok_or("Invalid text")?
-                    .replace('\\', "＼")
-                    .replace('{', "｛")
-                    .replace('}', "｝")
-                    .replace(['\n', '\r'], " ");
+                out += &ass_text(p)?;
                 if !c.is_empty() {
                     out += r"{\1c&HFFFFFF&}"
                 }

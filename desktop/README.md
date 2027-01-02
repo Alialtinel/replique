@@ -177,3 +177,11 @@ If your streaming edition has a different introduction or playback speed, choose
 Select **Preview line** to compare original and adjusted times anywhere in the movie. Search in either language or by line number. Each method starts from the original generated timing. A cue starting before zero, ending beyond 100 hours or losing its duration prevents applying the change.
 
 Choose **Apply timing** to keep the adjustment in this preview, then save a new file. **Reset timing** followed by **Apply timing** restores the original timestamps. Switching timings keeps reviewed text and links, requires no new provider calls and leaves previous exports unchanged.
+
+## Subtitle appearance
+
+Open **Settings → Subtitle appearance** or **Save as → Appearance** to preview the current cue. Choose the language order, a single language or French with an English hint. Hints show at most one contiguous multiword group from a manually reviewed cue. If no such group is available the French line stands alone. A missing primary line falls back to the available dialogue.
+
+The highlight limit counts whole bilingual groups, including split matches. Blue and gold limits the display to two links. Sizes, bold weight, margins, outline, background and position apply to ASS in VLC. Plain SRT and WebVTT preserve visible text and order. Colored SRT depends on the player. The preview illustrates your settings, and actual wrapping depends on the player.
+
+Apply updates the preview without changing cue times or reviewed matches. Save a new copy to keep the new look. Reset restores both languages and the original palette. Appearance preferences stay on this computer.

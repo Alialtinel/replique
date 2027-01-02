@@ -1,5 +1,6 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
 mod acquire;
+mod appearance;
 mod audio;
 mod identify;
 mod fast;
@@ -184,7 +185,7 @@ fn api(owner: isize, route: &str, mut v: V) -> Result<V> {
             if !path.is_empty() && format != Format::Ass {
                 return Err("Only ASS can be saved automatically beside the video.".into());
             }
-            let data = format.render(arr("rows"))?;
+            let data = format.render_styled(arr("rows"), &v["appearance"])?;
             if !path.is_empty() {
                 return output::beside_video(Path::new(path), &data).map(|file| json!(file));
             }

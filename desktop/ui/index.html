@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Réplique</title>
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="appearance.css">
+  <script defer src="appearance.js"></script>
   <script defer src="app.js"></script>
   <script defer src="settings.js"></script>
   <script defer src="matching.js"></script>
@@ -143,7 +145,8 @@
 
 <dialog id="exportDialog" aria-labelledby="exportTitle">
   <div class="row">
-    <h2 class="grow" id="exportTitle">Save bilingual subtitles</h2>
+    <h2 class="grow" id="exportTitle">Save subtitles</h2>
+    <button class="link" id="styleExport" aria-haspopup="dialog">Appearance…</button>
     <button class="link" id="syncExport" aria-haspopup="dialog" hidden>Sync…</button>
   </div>
   <label for="exportFormat">File format</label>
@@ -231,8 +234,56 @@
   <button class="wide" id="replace">Change subtitles</button>
 </dialog>
 
+<dialog id="look" aria-labelledby="lookTitle">
+  <div class="row">
+    <h2 class="grow" id="lookTitle">Subtitle appearance</h2>
+    <button class="link" id="lookReset">Reset</button>
+    <button data-close>Cancel</button>
+  </div>
+  <div id="lookPreview" aria-live="polite"></div>
+  <form id="lookForm">
+    <label>Language layout
+      <select name="layout">
+        <option value="fr">French first</option>
+        <option value="en">English first</option>
+        <option value="frOnly">French only</option>
+        <option value="enOnly">English only</option>
+        <option value="hints">French + English hint</option>
+      </select>
+    </label>
+    <label>Palette
+      <select name="scheme">
+        <option value="classic">Original</option>
+        <option value="bright">High contrast</option>
+        <option value="duo">Blue / gold · 2 links</option>
+      </select>
+    </label>
+    <small id="lookHint" hidden>Hints show one complete, contiguous English phrase from a reviewed cue. Split English phrases and single words stay hidden. Missing lines fall back to available text.</small>
+    <label>French size<input name="frSize" type="number" min="24" max="96" required value="57"></label>
+    <label>English size<input name="enSize" type="number" min="24" max="96" required value="48"></label>
+    <label><input name="frBold" type="checkbox" checked> Bold French</label>
+    <label><input name="enBold" type="checkbox" checked> Bold English</label>
+    <label>Maximum links<input name="limit" type="number" min="0" max="9" value="9" required></label>
+    <label>Other text
+      <select name="neutral">
+        <option value="white">White</option>
+        <option value="soft">Soft second line</option>
+        <option value="grey">Light grey</option>
+      </select>
+    </label>
+    <label>Placement<select name="position"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
+    <label>Outline<input name="outline" type="number" min="2" max="8" value="3" required></label>
+    <label>Side margins<input name="sides" type="number" min="12" max="320" value="80" required></label>
+    <label>Vertical margin<input name="margin" type="number" min="12" max="360" value="58" required></label>
+    <label><input name="box" type="checkbox"> Dark background</label>
+    <small>Sizes and margins use a 1920 × 1080 canvas. VLC scales them to the video. Preview wrapping can vary by player.</small>
+    <small id="lookFormat"></small>
+  </form>
+  <div class="row"><small class="grow">Both source lines stay editable.</small><button form="lookForm" type="submit" class="primary">Apply</button></div>
+</dialog>
 <dialog id="config" aria-labelledby="settingsTitle">
   <div class="row"><h2 id="settingsTitle" class="grow">Settings</h2><button data-close>Done</button></div>
+  <button id="styleSettings" class="wide" aria-haspopup="dialog">Subtitle appearance…</button>
   <label for="method">Matching method</label>
   <select id="method">
     <option value="model">Local alignment model</option>
