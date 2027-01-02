@@ -551,6 +551,7 @@ async function generate() {
           result = await call('verify',{...checker,row,groups})
         }
       }
+      if (row !== paired[i]) result.generated = paired[i].fr ? 'en' : 'fr'
       completed.push(result)
     }
     checkStop()
@@ -560,7 +561,7 @@ async function generate() {
     rows = completed
     // Keep diagnostics tied to this preview even if replacement fails or is canceled.
     resultCheck = {times:stageTimes, inputs:[sources.en.length,sources.fr.length],
-      carried:paired.map(r=>!!r.carried), generated:paired.map(r=>!dual && (!r.en || !r.fr)),
+      carried:paired.map(r=>!!r.carried), generated:rows.map(r=>!!r.generated),
       stats:validation, info:describeTracks(true), skipped:rejected, revision, audio:pendingAudio}
     if (pendingAudio?.status === 'adjusted') applyAudioTiming(pendingAudio)
     pendingAudio = null
