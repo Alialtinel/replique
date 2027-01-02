@@ -17,6 +17,7 @@ const samples = [
 
 let video = '', duration = null, tracks = [], selected = 'en', titleChoice = null
 let sources = { en: [], fr: [] }, names = { en: '', fr: '' }
+let inputPaths = {}
 let origins = {}, rejected = [], resultCheck = null
 const manualTracks = new Set()
 let rows = [], dest = '', index = 0, savedSettings = ''
@@ -98,6 +99,7 @@ function clearVideo() {
   video = dest = savedSettings = resultProviders = ''
   tracks = []; duration = null; rows = []; index = 0; selected = 'en'
   sources = {en:[],fr:[]}; names = {en:'',fr:''}
+  inputPaths = {}
   origins = {}; rejected = []; resultCheck = null; titleChoice = null
   manualTracks.clear()
   $('query').value = ''
@@ -268,8 +270,9 @@ on('skipped', () => showCheck({info:describeTracks(false),skipped:rejected}))
 on('replace', () => { $('trackCheck').close(); $('change').click() })
 
 // A track is replaced only once the requested file has been read successfully.
-function load(lang, cues, name, origin) {
+function load(lang, cues, name, origin, path = '') {
   if (!cues?.length) throw new Error('The subtitle track is empty.')
+  inputPaths[lang] = path
   sources[lang] = cues
   names[lang] = name
   origins[lang] = origin
@@ -333,14 +336,15 @@ on('back', showPreview)
 on('remove', async () => {
   if (!await canRestart()) return
   manualTracks.delete(selected)
+  delete inputPaths[selected]
   sources[selected] = []
   names[selected] = ''
   clearProgress()
   showSources(selected)
 })
-async function acceptTrack(k,cues,name,origin = 'OpenSubtitles') {
+async function acceptTrack(k,cues,name,origin = 'OpenSubtitles',path = '') {
   if (!await canRestart()) return
-  load(k,cues,name,origin)
+  load(k,cues,name,origin,path)
   manualTracks.add(k)
   selected = k
   if (video && !editing && hasBoth()) return generate()
@@ -350,7 +354,7 @@ async function importSrt(k,path) {
   if (!path) return
   const version = navigation
   const cues = await call('srt',{path})
-  if (version === navigation && !busy) await acceptTrack(k,cues,nameOf(path),'Imported')
+  if (version === navigation && !busy) await acceptTrack(k,cues,nameOf(path),'Imported',path)
 }
 on('import',async () => importSrt(selected,await call('pick',{kind:selected})))
 on('extract', async () => {
@@ -581,6 +585,7 @@ async function generate() {
     }
     try {
       dest = await call('export',{rows,path:video,format:'ass'}) || ''
+      if (dest) rememberResult()
       showPreview()
     } catch (e) {
       showPreview()
@@ -628,6 +633,7 @@ on('exportConfirm', async () => {
     if (path) {
       savedFormat = format
       dest = path
+      rememberResult()
       showPreview()
     }
   } catch (e) {

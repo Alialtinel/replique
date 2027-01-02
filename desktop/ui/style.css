@@ -226,3 +226,7 @@ summary { color:var(--ink); font-weight:580; cursor:pointer; padding:4px 0 }
   #output { gap:4px }
   #output .actions button { padding-inline:6px }
 }
+
+#recentList section { padding:10px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+#recentList .row { flex-wrap:wrap; gap:5px 14px }
+#recentList .muted { margin:3px 0 }
