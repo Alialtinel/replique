@@ -147,7 +147,8 @@ pub fn pair(en: &[V], fr: &[V]) -> V {
         for (i, f) in secondary.into_iter().enumerate() {
             if let Some(f) = f {
                 if rows[i]["fr"].is_null() {
-                    rows[i]["fr"] = f["text"].clone()
+                    rows[i]["fr"] = f["text"].clone();
+                    rows[i]["carried"] = json!(true);
                 }
             }
         }
@@ -349,6 +350,19 @@ mod tests {
         let file = ass(&[painted]).unwrap();
         assert_eq!(rows.as_array().unwrap().len(), 1);
         assert!(file.contains(r"Viens ici.\N{\fs48}Come here."));
+    }
+    #[test]
+    fn carried_translation_is_distinct_from_a_gap() {
+        let en = json!([
+            {"start":0,"end":1000,"text":"One"},
+            {"start":1000,"end":2000,"text":"two."},
+            {"start":2200,"end":3000,"text":"Next."}
+        ]);
+        let fr = json!([{"start":0,"end":2000,"text":"Un deux."}]);
+        let rows = pair(en.as_array().unwrap(), fr.as_array().unwrap());
+        assert!(rows[0]["carried"].is_null());
+        assert_eq!(rows[1]["carried"], true);
+        assert!(rows[2]["fr"].is_null());
     }
     #[test]
     fn time_matching() {
