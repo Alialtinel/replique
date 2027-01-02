@@ -181,8 +181,9 @@ function preview(i) {
   const gaps = rows.filter(row => row.missing).length
   $('match').textContent = savedSettings !== JSON.stringify(currentSettings())
     ? 'Use Change subtitles to apply new settings.'
-    : r.missing ? 'French is missing on this line.'
-    : gaps ? gaps+' lines without French'
+    : r.generated ? 'Machine translation · Review to edit or remove'
+    : r.missing ? langs[r.missingLanguage || 'fr']+' missing · Review before translating'
+    : gaps ? gaps+' lines missing a counterpart'
     : r.flagged ? 'Review this line · No confirmed matches'
     : dest && savedFormat === 'srt' ? 'Saved · Plain SRT'
     : dest && savedFormat === 'vtt' ? 'Saved · Plain WebVTT'
@@ -481,7 +482,11 @@ async function generate() {
     const remote = providers.some(p=>p.mode === 'cloud' || p.mode === 'custom' ||
       (p.mode === 'ollama' && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?\//i.test(p.url)))
     if (!dual || remote) {
-      const text = (remote ? 'Your configured providers will receive subtitle text and may charge per request. ' : '')+
+      const remaining = sources[other(missing())].length-completed.length
+      const plan = dual ? '' : remaining+(remaining === 1 ? ' line' : ' lines')+' into '+
+        langs[missing()]+' with '+[translator.mode,translator.model].filter(Boolean).join(' ') +
+        '. Import an existing track or retry lookup first if available. '
+      const text = plan + (remote ? 'Your configured providers will receive subtitle text and may charge per request. ' : '')+
         'Processing the full subtitle track can take hours. You can pause and resume in this window.'
       const ok = await ask(dual ? 'Use the language model?' : 'Generate '+langs[missing()]+' translation?',text,'Continue')
       if (!ok) { showSources(selected); return }
@@ -500,7 +505,6 @@ async function generate() {
     const {rows:paired,validation} = await call('pair',{...sources,duration})
     checkStop()
     if (!paired.length) throw new Error('Import at least one subtitle track.')
-    if (plain && paired.some(r=>!r.en || !r.fr)) throw new Error('Uncolored output needs both languages on every line.')
     if (video && !pendingAudio) {
       stage(1,'Checking subtitle timing against speech…')
       pendingAudio = await call('audio_sync',{path:video,duration,rows:paired.map(({start,end}) => ({start,end}))})
@@ -520,7 +524,10 @@ async function generate() {
         continue
       }
       let row = paired[i], result
-      if (plain) {
+      if (dual && !row.fr) {
+        // An unmatched interval can be intentional or a timing mismatch.
+        result = {start:row.start,end:row.end,chunks:[[[row.en,'']],[]],count:0,missing:true}
+      } else if (plain) {
         update('Combining tracks')
         result = await call('review',row)
       } else {
@@ -545,6 +552,7 @@ async function generate() {
           result = await call('verify',{...checker,row,groups})
         }
       }
+      if (row !== paired[i]) result.generated = paired[i].fr ? 'en' : 'fr'
       completed.push(result)
     }
     checkStop()
@@ -654,7 +662,47 @@ on('edit',() => {
     }
     $('pairs').append(line)
   }
+  pendingFill = null
+  $('gapInfo').textContent = r.generated ? 'Machine translation · '+langs[r.generated] :
+    r.missing ? 'Check nearby lines first. A translation may span several cues or omit dialogue intentionally.' : ''
+  $('fillGap').hidden = !r.missing || !r.chunks[0].length || !!val('editFr').trim() || val('m0') === 'plain'
+  $('undoGap').hidden = !r.generated
   $('editor').showModal()
+})
+let pendingFill = null
+on('fillGap',async () => {
+  const r = rows[index], translator = provider(0)
+  if (!r?.missing || val('editFr').trim() || !val('editEn').trim()) return
+  const name = [translator.mode,translator.model].filter(Boolean).join(' ')
+  if (!await ask('Confirm missing dialogue?', 'Translate 1 line into French with '+name+
+      '? Only this English line will be sent. Remote providers may charge. Check adjacent cues for a split translation first.', 'Translate')) return
+  const text = val('editEn')
+  const controls = $('editor').querySelectorAll('button,input')
+  controls.forEach(c => c.disabled = true)
+  $('editor').oncancel = e => e.preventDefault()
+  $('warning').textContent = 'Translating…'
+  try {
+    const answer = await call('translate',{...translator,row:{en:text,fr:null},before:[],after:[]})
+    if (!answer.fr?.trim()) throw new Error('No translation returned.')
+    pendingFill = answer.fr
+    $('editFr').value = answer.fr
+    $('gapInfo').textContent = 'Machine translation · Apply to keep it or cancel to discard.'
+    $('warning').textContent = ''
+    $('fillGap').hidden = true
+  } catch (e) { $('warning').textContent = e.message }
+  finally {
+    controls.forEach(c => c.disabled = false)
+    $('editor').oncancel = null
+  }
+})
+on('undoGap',async () => {
+  const r = rows[index]
+  if (!r.generated || !await ask('Remove translation?', 'Keep the source dialogue and clear this generated line and its links?', 'Remove')) return
+  const chunks = r.chunks.map((side,i) => i === (r.generated === 'fr' ? 1 : 0) ? [] : [[side.map(p=>p[0]).join(''),'']])
+  rows[index] = {start:r.start,end:r.end,chunks,count:0,missing:true,missingLanguage:r.generated}
+  dest = ''
+  $('editor').close()
+  showPreview()
 })
 on('apply',async () => {
   const r = rows[index], groups = []
@@ -666,6 +714,9 @@ on('apply',async () => {
     const updated = await call('review',{start:r.start,end:r.end,en:val('editEn'),fr:val('editFr'),groups})
     if (updated.count !== groups.length) throw new Error('Check for repeated, overlapping or missing words.')
     if (JSON.stringify(updated.chunks) !== JSON.stringify(r.chunks)) {
+      if (pendingFill === val('editFr')) updated.generated = 'fr'
+      else if (r.generated && val(r.generated === 'fr' ? 'editFr' : 'editEn') ===
+          r.chunks[r.generated === 'fr' ? 1 : 0].map(p=>p[0]).join('')) updated.generated = r.generated
       updated.reviewed = true
       rows[index] = updated
       dest = ''
