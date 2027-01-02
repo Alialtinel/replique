@@ -12,6 +12,7 @@
   <script defer src="matching.js"></script>
   <script defer src="titles.js"></script>
   <script defer src="sync.js"></script>
+  <script defer src="recent.js"></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -59,7 +60,7 @@
         <button id="video" class="primary"><svg><use href="#folder"/></svg>Choose a video</button>
         <button id="stream"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Without a video</button>
       </div>
-      <div class="row center muted"><span>Drop a video or subtitles here</span><span>·</span><button id="manual" class="link">Import .srt files</button></div>
+      <div class="row center muted"><span><button id="recent" class="link">Recently processed</button></span><span>·</span><button id="manual" class="link">Import .srt files</button></div>
     </div>
     <div id="output" hidden>
       <div class="row">
@@ -385,6 +386,13 @@
 <dialog id="confirm">
   <h2 id="confirmTitle"></h2><p id="question"></p>
   <form method="dialog" class="actions"><button value="cancel" autofocus>Cancel</button><button value="yes" class="primary" id="accept">Continue</button></form>
+</dialog>
+<dialog id="recents">
+  <div class="row"><h2 class="grow">Recently processed</h2><button data-close>Close</button></div>
+  <p class="muted">Only file references and settings stay on this PC. Removing entries leaves files intact.</p>
+  <div id="recentList"></div>
+  <p role="status" class="error" id="recentMessage"></p>
+  <div class="row"><label class="grow"><input type="checkbox" id="remember"> Remember results</label><button id="clearRecent">Clear list</button></div>
 </dialog>
 </body>
 </html>
