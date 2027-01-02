@@ -53,6 +53,7 @@ function ask(title, text, yes) {
 }
 function page(id) {
   navigation++
+  if (window.showIdentity) showIdentity(id)
   message()
   for (const panel of document.querySelectorAll('.page')) panel.hidden = panel.id !== id
   const home = id === 'previewPage' && !rows.length
@@ -396,7 +397,11 @@ async function obtain() {
     checkStop()
     stage(0,'Looking for '+(sources.en.length ? 'French' : sources.fr.length ? 'English' : 'English and French')+' subtitles…')
     const found = await call('auto',{path:video,tracks,choice:titleChoice,...sources})
-    if (found.choice) titleChoice = found.choice
+    if (found.choice) {
+      const same = titleChoice?.id === found.choice.id
+      titleChoice = same ? {...titleChoice,...found.choice} : found.choice
+      showIdentity('processing')
+    }
     duration = found.duration
     rejected = found.rejected || []
     $('query').value = found.title
@@ -553,7 +558,7 @@ async function generate() {
     stage(3,autoSave ? 'Writing the .ass file…' : 'Preparing the preview…')
     rows = completed
     // Keep diagnostics tied to this preview even if replacement fails or is canceled.
-    resultCheck = {stats:validation, info:describeTracks(true), skipped:rejected, revision, audio:pendingAudio}
+    resultCheck = {stats:validation, identity:titleChoice, info:describeTracks(true), skipped:rejected, revision, audio:pendingAudio}
     if (pendingAudio?.status === 'adjusted') applyAudioTiming(pendingAudio)
     pendingAudio = null
     resultProviders = providerConfig

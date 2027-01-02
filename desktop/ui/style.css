@@ -230,3 +230,11 @@ summary { color:var(--ink); font-weight:580; cursor:pointer; padding:4px 0 }
 #recentList section { padding:10px 0; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
 #recentList .row { flex-wrap:wrap; gap:5px 14px }
 #recentList .muted { margin:3px 0 }
+
+#identitySummary { text-align:left; justify-content:flex-start; min-width:0; overflow:hidden }
+#identitySummary:disabled { opacity:1; cursor:default }
+#identitySummary .truncate { display:block }
+#identitySummary strong { font-size:15px }
+#identitySummary small { margin-top:3px; color:var(--dim) }
+#identityArt, #recentList img { object-fit:cover; border-radius:4px; flex:none }
+#recentList img { float:left; margin-right:10px }

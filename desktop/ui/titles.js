@@ -5,8 +5,35 @@ let titleRequest = 0, pendingSeries = null
 
 function titleLabel(t) {
   const name = t.title + (t.year ? ' ('+t.year+')' : '')
-  return t.kind === 'series' ? name+' · S'+t.season+' E'+t.episode : name
+  return t.episode != null && t.season != null ? name+' · S'+t.season+' E'+t.episode : name
 }
+function showPoster(img, url) {
+  img.hidden = true
+  img.referrerPolicy = 'no-referrer'
+  img.onload = () => { img.hidden = false }
+  img.onerror = () => { img.hidden = true }
+  if (/^https:\/\/s\d+\.osdb\.link\/features\/[\d/]+\.jpg$/.test(url)) {
+    img.src = url
+    if (img.complete && img.naturalWidth) img.hidden = false
+  } else img.removeAttribute('src')
+}
+function showIdentity(id) {
+  const result = id === 'previewPage' && rows.length
+  const t = result ? resultCheck?.identity : id === 'processing' ? titleChoice : null
+  const summary = $('identitySummary')
+  summary.hidden = !t
+  document.querySelector('header .identity').hidden = !!t
+  document.querySelector('header .mark').hidden = !!t
+  if (!t) return
+  summary.disabled = !result
+  summary.title = titleLabel(t)+(result ? ' · Change title' : '')
+  $('identityName').textContent = t.title
+  $('identityMeta').textContent = [t.year, t.episode != null ? 'S'+t.season+' E'+t.episode : '',
+    result ? 'Change title' : 'Processing'].filter(Boolean).join(' · ')
+  showPoster($('identityArt'), t.poster)
+}
+on('identitySummary', () => openTitles(resultCheck.identity.title))
+
 function catalogMessage(text, error = false) {
   $('catalogStatus').className = error ? 'error' : 'muted'
   $('catalogStatus').textContent = text
