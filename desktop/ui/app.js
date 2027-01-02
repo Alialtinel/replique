@@ -174,7 +174,7 @@ function preview(i) {
   $('badge').textContent = r ? heading+' · '+(index+1)+' / '+total : 'Sample subtitles'
   $('seek').max = total-1
   $('seek').value = index
-  renderLines($('lines'), chunks)
+  appearance.preview(r || {chunks})
   fitText()
   if (!r) return
   $('time').textContent = clock(r.start)+' – '+clock(r.end)
@@ -570,7 +570,7 @@ async function generate() {
       return
     }
     try {
-      dest = await call('export',{rows,path:video,format:'ass'}) || ''
+      dest = await call('export',{...appearance.exportData(rows,'ass'),path:video,format:'ass'}) || ''
       if (dest) rememberResult()
       showPreview()
     } catch (e) {
@@ -614,7 +614,7 @@ on('exportConfirm', async () => {
   const controls = dialog.querySelectorAll('button, input, select')
   for (const control of controls) control.disabled = true
   try {
-    const path = await call('export',{rows,format})
+    const path = await call('export',{...appearance.exportData(rows,format),format})
     dialog.close()
     if (path) {
       savedFormat = format

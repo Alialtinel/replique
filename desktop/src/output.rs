@@ -31,7 +31,12 @@ impl Format {
         }
     }
 
+    #[cfg(test)]
     pub fn render(self, rows: &[V]) -> Result<String> {
+        self.render_styled(rows, &V::Null)
+    }
+
+    pub fn render_styled(self, rows: &[V], appearance: &V) -> Result<String> {
         if rows.is_empty() {
             return Err("Generate subtitles first.".into());
         }
@@ -48,6 +53,9 @@ impl Format {
             }
         }
         if self == Self::Ass {
+            if !appearance.is_null() {
+                return crate::appearance::ass(rows, appearance);
+            }
             return subs::ass(rows);
         }
         let vtt = self == Self::WebVtt;
@@ -65,7 +73,7 @@ impl Format {
             let start = stamp(start, separator);
             let end = stamp(end, separator);
             out.push_str(&format!("{start} --> {end}\n"));
-            // Preview and ASS both put French above English. A missing line
+            // The preview already chose the top and bottom lines. A missing line
             // must not introduce a blank line, which would end the cue.
             let mut has_text = false;
             for k in [1, 0] {
@@ -101,7 +109,7 @@ fn render_line(chunks: &V, colors: bool) -> Result<String> {
     for chunk in chunks.as_array().ok_or("Invalid cue lines.")? {
         let text = chunk[0].as_str().ok_or("Invalid subtitle text.")?;
         let color = chunk[1].as_str().unwrap_or("");
-        let colored = colors && subs::COLORS.contains(&color) && !text.trim().is_empty();
+        let colored = colors && crate::appearance::highlight(color) && !text.trim().is_empty();
         if colored {
             line.push_str(&format!("<font color=\"{color}\">"));
         }
