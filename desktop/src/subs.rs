@@ -82,7 +82,39 @@ pub fn parse(bytes: &[u8]) -> Result<V> {
     if rows.is_empty() {
         return Err("No text cues found.".into());
     }
+    merge_intervals(&mut rows);
     Ok(V::Array(rows))
+}
+
+// Compare original milliseconds, before synchronization or ASS rounding.
+// Keep first occurrence order even if another speaker intervenes.
+pub fn merge_intervals(rows: &mut Vec<V>) {
+    let mut first = std::collections::HashMap::<(u64, u64), usize>::new();
+    let mut kept = 0;
+    for i in 0..rows.len() {
+        let (previous, current) = rows.split_at_mut(i);
+        let row = &current[0];
+        if let (Some(a), Some(b), Some(text)) = (
+            row["start"].as_u64(),
+            row["end"].as_u64(),
+            row["text"].as_str(),
+        ) {
+            // Keep malformed cues visible to validation.
+            if a < b && !text.trim().is_empty() {
+                let index = *first.entry((a, b)).or_insert(kept);
+                if index < kept {
+                    if let V::String(line) = &mut previous[index]["text"] {
+                        line.push(' ');
+                        line.push_str(text);
+                        continue;
+                    }
+                }
+            }
+        }
+        rows.swap(kept, i);
+        kept += 1;
+    }
+    rows.truncate(kept);
 }
 pub fn pair(en: &[V], fr: &[V]) -> V {
     let base = if en.is_empty() { fr } else { en };
@@ -284,6 +316,39 @@ mod tests {
             parse(b"1\n00:00:01,000 --> 00:00:02,000\ncaf\xe9").unwrap()[0]["text"],
             "café"
         );
+    }
+    #[test]
+    fn merge_exact_intervals_in_reading_order() {
+        let mut rows = json!([
+            {"start":100,"end":500,"text":"- Wait"},
+            {"start":100,"end":501,"text":"Aside"},
+            {"start":100,"end":500,"text":"for me!"},
+            {"start":101,"end":500,"text":"Other"},
+            {"start":100,"end":500,"text":"- Okay."}
+        ]);
+        let expected = json!([
+            {"start":100,"end":500,"text":"- Wait for me! - Okay."},
+            {"start":100,"end":501,"text":"Aside"},
+            {"start":101,"end":500,"text":"Other"}
+        ]);
+        for _ in 0..2 {
+            merge_intervals(rows.as_array_mut().unwrap());
+            assert_eq!(rows, expected);
+        }
+    }
+    #[test]
+    fn split_tracks_export_one_bilingual_event() {
+        let en =
+            parse(b"00:00:01,000 --> 00:00:03,000\nCome\n\n00:00:01,000 --> 00:00:03,000\nhere.")
+                .unwrap();
+        let fr =
+            parse(b"00:00:01,000 --> 00:00:03,000\nViens\n\n00:00:01,000 --> 00:00:03,000\nici.")
+                .unwrap();
+        let rows = pair(en.as_array().unwrap(), fr.as_array().unwrap());
+        let painted = paint(&rows[0], &json!({"groups":[]})).unwrap();
+        let file = ass(&[painted]).unwrap();
+        assert_eq!(rows.as_array().unwrap().len(), 1);
+        assert!(file.contains(r"Viens ici.\N{\fs48}Come here."));
     }
     #[test]
     fn time_matching() {

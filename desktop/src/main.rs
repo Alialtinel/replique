@@ -125,7 +125,14 @@ fn media(path: &str, track: Option<u64>) -> Result<V> {
     }
     Ok(V::Array(tracks))
 }
-fn api(owner: isize, route: &str, v: V) -> Result<V> {
+fn api(owner: isize, route: &str, mut v: V) -> Result<V> {
+    if route == "/pair" {
+        for lang in ["en", "fr"] {
+            if let Some(rows) = v.get_mut(lang).and_then(V::as_array_mut) {
+                subs::merge_intervals(rows);
+            }
+        }
+    }
     let path = v["path"].as_str().unwrap_or("");
     let arr = |k: &str| v[k].as_array().map(Vec::as_slice).unwrap_or(&[]);
     match route {

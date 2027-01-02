@@ -362,7 +362,11 @@ fn obtain_with(v: &V, account: impl FnOnce() -> Result<V>) -> Result<V> {
         } else {
             path.and_then(|p| local(p, &id, k, &v["tracks"], &chosen))
         };
-        if let Some(found) = track {
+        if let Some(mut found) = track {
+            // Older caches and supplied JSON tracks bypass the SRT parser.
+            if let Some(rows) = found["cues"].as_array_mut() {
+                crate::subs::merge_intervals(rows);
+            }
             let other = if k == "fr" { "en" } else { "fr" };
             match check(&found, ms, Some(&out[other]), k) {
                 Ok(stats) => {
@@ -598,6 +602,18 @@ fn automatic_download_and_cache() {
         Ok(json!({"api":"fixture-only","username":"example","password":"dummy"}))
     })
     .unwrap();
+    let mut legacy = first["en"].clone();
+    let mut tail = legacy["cues"][0].clone();
+    tail["text"] = json!("again");
+    legacy["cues"].as_array_mut().unwrap().insert(1, tail);
+    store(&id, "en", &legacy);
+    let merged = obtain_with(&request, || panic!("cache should work offline")).unwrap();
+    assert_eq!(merged["en"]["cues"][0]["text"], "Hello again");
+    assert_eq!(
+        merged["en"]["cues"].as_array().unwrap().len(),
+        first["en"]["cues"].as_array().unwrap().len()
+    );
+    store(&id, "en", &first["en"]);
     let again = obtain_with(&request, || Err("should use cache".into())).unwrap();
     // Simulate a stale, structurally valid but incomplete cache entry.
     let mut stale = first["fr"].clone();
