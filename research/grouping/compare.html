@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Réplique · Compare readings</title>
+<style>
+* {box-sizing:border-box}
+body {background:#10141a;color:#fff;font:16px/1.45 system-ui;margin:1.25rem auto;padding:0 1rem;max-width:64rem}
+h1 {font-size:1.45rem;margin:.5rem 0}
+label,summary {cursor:pointer}
+select {background:#212a37;border:1px solid #94a5ba;color:white;font:inherit;border-radius:.4rem;padding:.4rem;max-width:100%}
+main {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,23rem),1fr));gap:.85rem;margin-top:1rem}
+article {background:#181f29;border-radius:.65rem;padding:.8rem}
+h2 {font-size:1rem;font-weight:500;color:#b6c6da;margin:0 0 .75rem}
+p {margin:.4rem 0}
+[lang=fr] {font-size:1.25rem}
+article p {font-weight:600}
+small,summary {color:#bbc8dc}
+details {margin-top:1rem}
+.show b::after {content:attr(data-id);font-size:.6em;vertical-align:super;margin-left:.09em}
+b {font-weight:inherit}
+</style>
+<h1>Same words, different links</h1>
+<p>Compare the two readings, then see which complete groups keep their color.</p>
+<p><label>Example <select id="pick"></select></label></p>
+<label><input type="checkbox" id="numbers"> Show link numbers beside colored words</label>
+<main aria-live="polite"></main>
+<p id="note"></p>
+<details>
+<summary>Check token positions and hidden links</summary>
+<div id="positions"></div>
+</details>
+<p><small>Invented examples · Proposed annotations · No model or saved preferences</small></p>
+<script>
+'use strict'
+// One digit per alphanumeric token in source order. Zero marks an omission.
+// Each reading lists English labels, French labels and the groups to emphasize.
+const examples = [
+  ['Split negation', 'I don’t want to leave tonight.', 'Je ne veux pas partir ce soir.',
+    ['1223345','1232455','234'], ['1111123','1111233','12'],
+    'Keep ne and pas together. In the expression reading the refusal stays intact.'],
+  ['Reordered pronouns', 'I miss you already.', 'Tu me manques déjà.',
+    ['1234','3124','123'], ['1112','1112','1'],
+    'The person feeling the absence is me in French. Following word order alone would reverse the roles.'],
+  ['Inseparable idiom', 'He stood me up again.', 'Il m’a encore posé un lapin.',
+    ['12223','1223222','2'], ['12223','1223222','2'],
+    'Keep the idiom together in both readings. Encore still belongs with again.'],
+  ['Paraphrase', 'That’s too expensive for me.', 'C’est hors de mon budget.',
+    ['112222','112222','2'], ['112222','112222','2'],
+    'The price exceeds the speaker’s budget. Avoid assigning expensive to budget alone.'],
+  ['Repeated words', 'Oh, wait, wait a minute!', 'Attends, attends une minute !',
+    ['01234','1234','12'], ['01222','1222','12'],
+    'Each wait has its own position. Oh has no counterpart. In the expression view the second wait starts a complete request.'],
+  ['No safe decomposition', 'Good luck!', 'Je croise les doigts !',
+    ['00','0000',''], ['00','0000',''],
+    'The two lines may serve a similar social purpose, but wishing luck differs from expressing hope. Without context, leave both unlinked.'],
+  ['Separated particle', 'Turn it off now.', 'Éteins-le maintenant.',
+    ['1213','123','1'], ['1112','112','1'],
+    'Do not separate turn from off. The expression reading includes the object too.']
+]
+const colors = ['#fff','#6EE7FF','#FFCF70','#FF97BD','#8CF2AE','#C5A8FF']
+const pick = document.querySelector('#pick')
+const main = document.querySelector('main')
+const positions = document.querySelector('#positions')
+const words = /[\p{L}\p{N}]+/gu
+const tokens = text => text.match(words)
+function check([name,en,fr,grammar,expressions]) {
+  for (const [a,b,keep] of [grammar,expressions]) {
+    const ids = labels => [...new Set(labels.replaceAll('0',''))].sort().join('')
+    if (tokens(en).length !== a.length || tokens(fr).length !== b.length ||
+        ids(a) !== ids(b) || [...keep].some(id => !ids(a).includes(id)) ||
+        !/^[0-5]+$/.test(a+b)) throw new Error('Invalid annotation for '+name)
+  }
+}
+function add(parent,tag,text) {
+  const node = document.createElement(tag)
+  node.textContent = text
+  parent.append(node)
+  return node
+}
+function line(card,text,lang,labels,visible) {
+  const el = add(card,'p','')
+  el.lang = lang
+  let i=0, end=0
+  for (const match of text.matchAll(words)) {
+    el.append(text.slice(end,match.index))
+    const id=labels[i++], token=match[0]
+    if (id!=='0' && visible.has(id)) {
+      const span=add(el,'b',token)
+      span.style.color=colors[id]
+      span.dataset.id=id
+    } else el.append(token)
+    end=match.index+token.length
+  }
+  el.append(text.slice(end))
+  if (el.textContent!==text) throw new Error('Text changed')
+}
+function display() {
+  const [,en,fr,grammar,expressions,note]=examples[pick.selectedIndex]
+  main.replaceChildren()
+  positions.replaceChildren()
+  document.querySelector('#note').textContent=note
+  for (const [name,[a,b,keep]] of [['Grammar',grammar],['Expressions',expressions]]) {
+    const all=new Set(a.replaceAll('0',''))
+    for (const [label,visible] of [['All links',all],['Selective',new Set(keep)]]) {
+      const card=add(main,'article','')
+      add(card,'h2',name+' · '+label)
+      line(card,fr,'fr',b,visible)
+      line(card,en,'en',a,visible)
+      add(card,'small',visible.size+' of '+all.size+' groups highlighted')
+    }
+    add(positions,'h2',name+' · zero-based positions')
+    const indexes=(labels,id)=>[...labels].flatMap((v,i)=>v===id?[i]:[]).join(', ') || '—'
+    for (const id of new Set(a+b)) {
+      const state=id==='0'?'Unlinked':'Link '+id+(keep.includes(id)?' · kept':' · hidden when selective')
+      add(positions,'p',state+' · EN ['+indexes(a,id)+'] ↔ FR ['+indexes(b,id)+']')
+    }
+  }
+}
+for (const example of examples) {
+  check(example)
+  pick.add(new Option(example[0]))
+}
+pick.onchange=display
+document.querySelector('#numbers').onchange=e=>main.classList.toggle('show',e.target.checked)
+display()
+</script>
+</html>
