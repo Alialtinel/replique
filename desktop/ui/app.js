@@ -27,9 +27,16 @@ let completed = [], signature = '', revision = 0, pendingAudio = null
 let resultProviders = ''
 let navigation = 0
 
+let stageTimes = {}
 async function call(op, data = {}) {
+  const times = op === 'export' && resultCheck?.times || stageTimes
+  const start = performance.now()
   try { return await window.__TAURI__.core.invoke('run', {op, data}) }
   catch (e) { throw new Error(String(e)) }
+  finally {
+    if (['auto','pair','match_local','translate','check','align','verify','export'].includes(op))
+      times[op] = (times[op] || 0) + performance.now() - start
+  }
 }
 function message(text = '') {
   $('status').textContent = text
@@ -72,6 +79,7 @@ function currentSettings() {
   return method === 'model' ? {method, minScore:$('minScore').valueAsNumber, grouping:val('grouping')} : {method}
 }
 function clearProgress() {
+  stageTimes = {}
   revision++
   completed = []
   pendingAudio = null
@@ -218,11 +226,10 @@ function describeTracks(generated) {
 function showCheck(report) {
   const {stats, info, skipped} = report
   $('qualityTitle').textContent = report === resultCheck ? 'Track check' : 'Skipped tracks'
+  showQuality(report === resultCheck ? report : null)
   $('trackInfo').textContent = info
   const timing = []
   if (report === resultCheck) {
-    const gaps = rows.filter(r=>r.missing).length
-    if (gaps) timing.push(gaps+' of '+rows.length+' lines lack French. Use Next flagged to review.')
     if (!stats) timing.push('One source track. No second track to compare.')
     else if (stats.short) timing.push('Too few cues to check dialogue or correct timing between tracks.')
     else {
@@ -396,6 +403,7 @@ async function obtain() {
     checkStop()
     stage(0,'Looking for '+(sources.en.length ? 'French' : sources.fr.length ? 'English' : 'English and French')+' subtitles…')
     const found = await call('auto',{path:video,tracks,choice:titleChoice,...sources})
+    const acquisition = stageTimes.auto
     if (found.choice) titleChoice = found.choice
     duration = found.duration
     rejected = found.rejected || []
@@ -409,6 +417,7 @@ async function obtain() {
       if (!sources[k].length && found[k]?.cues?.length) load(k,found[k].cues,found[k].name,found[k].source || 'Automatic')
     }
     checkStop()
+    stageTimes.auto = acquisition
     if (!hasBoth()) {
       const issues = [...new Set([found.message,found.en?.error,found.fr?.error].filter(Boolean))]
       const reason = rejected.find(r => !sources[r.lang].length)
@@ -494,6 +503,7 @@ async function generate() {
   const providerConfig = providerSettings(settings.method)
   const sig = JSON.stringify([revision,settings,providerConfig])
   if (sig !== signature && !await canRestart()) return
+  if (sig !== signature) stageTimes = {auto:stageTimes.auto}
   if (sig !== signature) { completed = []; pendingAudio = null; signature = sig }
   startWork(1,'Checking track length and timing…')
   try {
@@ -545,6 +555,7 @@ async function generate() {
           result = await call('verify',{...checker,row,groups})
         }
       }
+      if (row !== paired[i]) result.generated = paired[i].fr ? 'en' : 'fr'
       completed.push(result)
     }
     checkStop()
@@ -553,13 +564,16 @@ async function generate() {
     stage(3,autoSave ? 'Writing the .ass file…' : 'Preparing the preview…')
     rows = completed
     // Keep diagnostics tied to this preview even if replacement fails or is canceled.
-    resultCheck = {stats:validation, info:describeTracks(true), skipped:rejected, revision, audio:pendingAudio}
+    resultCheck = {times:stageTimes, inputs:[sources.en.length,sources.fr.length],
+      carried:paired.map(r=>!!r.carried), generated:rows.map(r=>!!r.generated),
+      stats:validation, info:describeTracks(true), skipped:rejected, revision, audio:pendingAudio}
     if (pendingAudio?.status === 'adjusted') applyAudioTiming(pendingAudio)
     pendingAudio = null
     resultProviders = providerConfig
     completed = []
     signature = ''
     dest = ''
+    stageTimes = {}
     savedSettings = JSON.stringify(settings)
     index = 0
     editing = true
