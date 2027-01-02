@@ -16,7 +16,8 @@ function rememberResult() {
   const entries = readRecent()
   if (!entries) return
   const entry = {
-    title:titleChoice ? titleLabel(titleChoice) : video ? nameOf(video) : names.en || names.fr,
+    poster:resultCheck?.identity?.poster,
+    title:resultCheck?.identity ? titleLabel(resultCheck.identity) : video ? nameOf(video) : names.en || names.fr,
     video, path:dest, format:savedFormat, settings:JSON.parse(savedSettings || '{}'),
     inputs:['en','fr'].map(k => inputPaths[k] || names[k] || '')
   }
@@ -39,7 +40,12 @@ function renderRecent() {
     path.title = e.inputs.join(' / ')
     const actions = document.createElement('div')
     actions.className = 'row'
-    item.append(title,path,actions)
+    const cover = document.createElement('img')
+    cover.width = 30
+    cover.height = 42
+    cover.alt = ''
+    showPoster(cover,e.poster)
+    item.append(cover,title,path,actions)
     list.append(item)
     function action(text, fn) {
       const b = document.createElement('button')
